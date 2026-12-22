@@ -128,9 +128,7 @@ local function crossing(d,t)
         d.network:illuminate(14.+t,V(-.093,.181,-1.))
     elseif d.index==174 then cue(d,"sailcloth") end
     g.journey.elapsed=returning and 30.+t or t
-    g.damage.trails:begin(d.scene.elapsedTime+dt)
     g.homeward:sail(g)
-    g.damage.trails:apply()
     explorer(d,returning and d.network.position+V.UP*.145 or V(-25.,25.026,-264),0.,"Ground",0.)
 end
 
@@ -376,6 +374,7 @@ end
 ---@param d PVDirector
 function B.stage(d,i,t)
     local w,g=d.weather,d.cast
+    g.damage.trails:begin(d.scene.elapsedTime+dt)
     w.fixedTime=t+4.706
     g.age=(d.index+180)*dt
     if i>=9 and i<=12 then w.zone.tonemapExposure=.22 end
@@ -442,6 +441,7 @@ function B.after(d)
         bounce.brightness=7.65
     end
     g.damage:update(dt,h.state=="Dive" and limb or nil)
+    g.damage.trails:apply()
     if i>=9 and i<=12 then g.fx:update(dt,g.player,g.watchers[3])
     else
         g.fx:lights(dt)
