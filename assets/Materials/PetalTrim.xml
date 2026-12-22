@@ -1,0 +1,4 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/Petal.shader" />
+    <parameter name="inlay" value="1.0" />
+</material>

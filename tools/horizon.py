@@ -10,11 +10,18 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-# Match the engine repository's local launcher convention. An explicit root is final.
-SOURCE = Path(os.environ.get("URHOX_ENGINE", ROOT.parent.parent / "UrhoXEditor")).expanduser().resolve()
+# A daily engine build is independent of the optional Python tools and manuals.
+SOURCE = Path(os.environ.get("URHOX_ENGINE", r"D:\urhox-engine")).expanduser().resolve()
 BIN = SOURCE / "build_agent/bin"
-BUILDER = SOURCE / "tools/project-tools/project_builder.py"
-KIT = SOURCE / "ai-dev-kit"
+RUNTIME = BIN / "UrhoXRuntime.exe"
+# An explicitly selected editor checkout may still have a nested engine.
+DATA_ROOT = SOURCE / "bin"
+if not DATA_ROOT.is_dir() and (SOURCE / "engine/bin").is_dir():
+    DATA_ROOT = SOURCE / "engine/bin"
+CHECKOUT = ROOT.parent.parent if ROOT.parent.name == ".cindy-worktrees" else ROOT
+TOOLS = Path(os.environ.get("URHOX_TOOLS", CHECKOUT.parent.parent / "UrhoXEditor")).expanduser().resolve()
+BUILDER = TOOLS / "tools/project-tools/project_builder.py"
+KIT = TOOLS / "ai-dev-kit"
 TERRAIN = BIN / "WorldTerrainCLI.exe"
 CACHE = ROOT / ".cache/verdant"
 GAME = ROOT.as_posix()
@@ -23,23 +30,26 @@ os.environ.update(PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
 
 def source_file(path):
     if not path.is_file() or not path.resolve().is_relative_to(SOURCE):
-        raise SystemExit(f"Missing or external source tool/resource: {path}. Check URHOX_ENGINE.")
+        raise SystemExit(f"Missing or external engine file: {path}. Check URHOX_ENGINE.")
+    return path
+
+
+def tool_file(path):
+    if not path.is_file() or not path.resolve().is_relative_to(TOOLS):
+        raise SystemExit(f"Missing or external development tool: {path}. Check URHOX_TOOLS.")
     return path
 
 
 def verify():
-    """All launch and production passes use one checkout and its resource links."""
+    """Validate the selected native build and its own resource directories."""
     if not __debug__:
         raise SystemExit("Run without Python optimization to keep project checks enabled.")
-    for name in ("Data", "CoreData", "Res", "Autoload"):
-        expected = (SOURCE if name == "Res" else SOURCE / "engine/bin") / name
+    source_file(RUNTIME)
+    for name in ("Data", "CoreData", "Autoload"):
+        expected = DATA_ROOT / name
         if not expected.is_dir() or (BIN / name).resolve() != expected.resolve() or not expected.resolve().is_relative_to(SOURCE):
             raise SystemExit(f"Expected {BIN / name} to link to {expected}. Check URHOX_ENGINE.")
-    for path in (BIN / "UrhoXRuntime.exe", BIN / "Urho3D.dll",
-                 BUILDER.with_name("build_lite_manifest.py"),
-                 BIN / "Data/urhox-libs/Rendering/TextureBaker/Graph.lua",
-                 BUILDER, KIT / "AGENTS.md", KIT / "engine-docs/index.md"):
-        source_file(path)
+    source_file(DATA_ROOT / "Data/urhox-libs/Rendering/TextureBaker/Graph.lua")
     assert json.loads((ROOT/'.project/project.json').read_text('utf-8-sig'))["project_id"] == "verdant-horizon"
     engine = json.loads((ROOT/'.project/engine.json').read_text('utf-8-sig'))
     temporal = engine["shadows"]["temporal"]
@@ -47,26 +57,45 @@ def verify():
     assert temporal["enabled"] and temporal["static_cache"] and temporal["max_atlas_bytes"] == 268435456
     assert engine["shadows"]["cluster_local"]["enabled"]
     assert not engine['rendering'].get('voxel') and not engine.get('sdf',{}).get('enabled')
-    return BIN / 'UrhoXRuntime.exe'
+    return RUNTIME
+
+
+def build_identity(runtime):
+    """Record today's binary, never require yesterday's digest."""
+    import hashlib
+    stat = runtime.stat()
+    with runtime.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return dict(sha256=digest, bytes=stat.st_size,
+                modified=dt.datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat())
+
 
 def doctor():
-    import hashlib
     runtime = verify()
-    print("Project:", ROOT, "\nSource:", SOURCE, "\nAI Dev Kit:", KIT)
-    for path in (runtime, BIN / "Urho3D.dll", source_file(TERRAIN), BUILDER):
-        print(path, "sha256", hashlib.sha256(path.read_bytes()).hexdigest())
-    for name in ("Data", "CoreData", "Res", "Autoload"):
+    print("Project:", ROOT, "\nEngine:", SOURCE, "\nRuntime:", runtime)
+    print("Binary:", json.dumps(build_identity(runtime)))
+    cache = SOURCE / "build_agent/CMakeCache.txt"
+    if cache.is_file():
+        for line in cache.read_text("utf8", errors="replace").splitlines():
+            if line.startswith(("CMAKE_BUILD_TYPE:", "URHO3D_LIB_TYPE:")):
+                print(line)
+    for name in ("Data", "CoreData", "Autoload"):
         print(name, (BIN / name).resolve())
+    for name, path in (("AI Dev Kit", KIT / "AGENTS.md"), ("Builder", BUILDER),
+                       ("Preview", BUILDER.with_name("build_lite_manifest.py")), ("Terrain", TERRAIN)):
+        print(name, path, "available" if path.is_file() else "optional, missing")
 
 
 def meta():
-    verify()
+    tool_file(BUILDER)
     print("Builder:", BUILDER, flush=True)
     subprocess.run([sys.executable, '-B', str(BUILDER), '--project', str(ROOT), '--meta-only'], check=True)
 
 def build():
     """Build the source preview index without switching Runtime to packaged startup."""
     verify()
+    tool_file(BUILDER)
+    tool_file(BUILDER.with_name("build_lite_manifest.py"))
     sys.path.insert(0, str(BUILDER.parent))
     import build_lite_manifest as lite
     from project_builder import ProjectBuilder
@@ -115,7 +144,7 @@ class CaptureFault(RuntimeError):
 
 def check_capture_log(log, report):
     issues=[x for x in (log.read_bytes().decode('utf8','backslashreplace')+'\n'+report).splitlines()
-            if re.search(r'ERROR:|stack traceback:|VH/ABORT|[Ff]ailed to compile|Temporal shadow atlas needs',x)]
+            if re.search(r'ERROR:|stack traceback:|VH/ABORT|[Ff]ailed to compile|Temporal shadow atlas needs|could not apply the project.s engine.json',x)]
     if issues:
         raise CaptureFault('\n'.join(issues[:5]))
 
@@ -125,24 +154,38 @@ def run(entry, tag, extra, w=1920, h=1080, interactive=False, limit=0, *, fit_cl
     runtime = verify()
     CACHE.mkdir(exist_ok=True, parents=True)
     log = CACHE / (tag + ".log")
-    # Tool mode fixes -p to ResCache/Res. Autoloading the entire build or project
-    # would also mount cached downloads, user files and old kit copies.
-    data = SOURCE / "engine/bin"
-    autoload = ";".join(folder.as_posix() for folder in (data, data / "Autoload"))
+    # Load only this engine's resources. Never mount the whole build tree.
+    autoload = ";".join(folder.as_posix() for folder in (DATA_ROOT, DATA_ROOT / "Autoload"))
+    identity = build_identity(runtime)
     for artifact in (".build/debug/manifest.json", "dist/latest.json", "offline.json"):
         if (ROOT / artifact).is_file():
             raise SystemExit(f"{artifact} would override source directories. Move that build output out of this project first.")
-    cmd = [str(runtime), entry if entry.startswith(".cache/verdant/") else "scripts/" + entry, "-engine_project="+GAME, "-tapcode_dir="+GAME, "-tool_mode",
-           "-w", "-x", str(w), "-y", str(h), "-ap", autoload,
-           "-project_dir="+GAME+"/assets", "-use_local_res=only", "-deferred", "-renderertype", "vulkan", "-skip_login",
+    standalone = DATA_ROOT == SOURCE / "bin"
+    if standalone:
+        project_flag = "-project=" + GAME
+        # -project mounts asset_dirs (including scripts/) and applies engine.json.
+        # Private capture and generated entries live outside the mounted roots.
+        script = entry
+        if entry.startswith((".cache/verdant/", "tools/")):
+            script = (ROOT / entry).as_posix()
+        elif entry.startswith("scripts/"):
+            script = entry[len("scripts/"):]
+        project_args = [project_flag, "-ap", (DATA_ROOT / "Autoload").as_posix()]
+    else:
+        project_flag = "-engine_project=" + GAME
+        script = entry if entry.startswith(".cache/verdant/") else "scripts/" + entry
+        project_args = [project_flag, "-tapcode_dir="+GAME, "-tool_mode", "-ap", autoload,
+                        "-project_dir="+GAME+"/assets", "-skip_login"]
+    cmd = [str(runtime), script, *project_args, "-w", "-x", str(w), "-y", str(h),
+           "-use_local_res=only", "-deferred", "-renderertype", "vulkan",
            "-vh-root="+GAME, "-vh-log="+(CACHE/(tag+".txt")).as_posix(), "-log", "info", *extra]
-    print("守灯 |", runtime, entry, w, h, flush=True)
+    print("守灯 |", runtime, identity["sha256"], entry, w, h, flush=True)
     with log.open('wb') as out:
         p = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
                              creationflags=subprocess.CREATE_NO_WINDOW)
         start = dt.datetime.now().astimezone()
         record = dict(project=GAME, pid=p.pid, started=start.isoformat(), exe=str(runtime),
-                      entry=entry, tag=tag, args=extra, width=w, height=h)
+                      binary=identity, engine=str(SOURCE), entry=entry, tag=tag, args=extra, width=w, height=h)
         with (CACHE/'runs.jsonl').open('a', encoding='utf8') as f:
             f.write(json.dumps(record)+'\n')
         print("Runtime", p.pid, start.isoformat(), "log", log.relative_to(ROOT), flush=True)
@@ -182,7 +225,7 @@ def run(entry, tag, extra, w=1920, h=1080, interactive=False, limit=0, *, fit_cl
             if p.poll() is None:
                 check = psutil.Process(p.pid)
                 if (Path(check.exe()) == runtime and abs(check.create_time()-start.timestamp()) < 3
-                        and ("-engine_project="+GAME) in check.cmdline() and p.poll() is None):
+                        and project_flag in check.cmdline() and p.poll() is None):
                     p.terminate()
                     p.wait()
             raise
@@ -257,7 +300,7 @@ def main():
         path = (KIT / ops.kit).resolve()
         if not path.is_relative_to(KIT.resolve()) or path.suffix.lower() != ".md":
             ap.error("--kit requires a Markdown path within the source AI Dev Kit")
-        print(source_file(path).read_text("utf-8-sig"))
+        print(tool_file(path).read_text("utf-8-sig"))
         return
     if ops.doctor:
         doctor()
@@ -309,18 +352,25 @@ def main():
         if ops.tag or ops.shot:
             raise FileExistsError(f"Timing run already present for {tag}. Use a fresh --tag.")
         tag='play_'+str(time.time_ns())
+    entry='main.lua'
     if ops.shot:
         assert re.fullmatch('[A-Za-z0-9_-]+',ops.shot)
         folder=ROOT/'docs/captures'/ops.milestone if ops.milestone else CACHE
         folder.mkdir(parents=True,exist_ok=True)
         shot=folder/(ops.shot+'.png')
-        flags+=['-screenshot='+shot.as_posix(),'-screenshot-frame='+str(ops.frame),'-vh-clean']
+        if ops.frame < 1:
+            ap.error("--frame must be positive")
+        if DATA_ROOT == SOURCE / "bin":
+            entry='tools/runtime_shot.lua'
+            flags+=['-vh-shot='+shot.as_posix(),'-vh-frame='+str(ops.frame),'-vh-clean']
+        else:
+            flags+=['-screenshot='+shot.as_posix(),'-screenshot-frame='+str(ops.frame),'-vh-clean']
     started=time.time()
     # Runtime tokenizes commas even inside a single argv value. Keep all camera axes intact.
     other=[token.replace(',', '_') if token.startswith(('-vh-eye=', '-vh-aim=')) else token for token in other]
-    lines=run('main.lua',tag,flags+other,width,height,
+    lines=run(entry,tag,flags+other,width,height,
               not ops.shot and ('-vh-meter' in other or not any(arg.startswith('-vh-route=') for arg in other)),
-              ops.limit or (150 if ops.shot else 0))
+              ops.limit or (150 if ops.shot else 0), fit_client=bool(ops.shot))
     if not ops.shot and requested_record(tag,started):
         from pipeline import record
         record(ops.keep_rushes)

@@ -10578,8 +10578,8 @@
 			<attribute name="Scale" value="1 1 1" />
 			<attribute name="Variables" />
 			<component type="AnimatedModel" id="716">
-				<attribute name="Model" value="Model;Models/Yulan.mdl" />
-				<attribute name="Material" value="Material;Materials/YulanSkin.xml;Materials/YulanIris.xml;Materials/YulanSail.xml;Materials/YulanLining.xml;Materials/YulanCrown.xml;Materials/YulanNeck.xml;Materials/YulanSilk.xml;Materials/YulanTrim.xml" />
+				<attribute name="Model" value="Model;Models/Petal.mdl" />
+				<attribute name="Material" value="Material;Materials/PetalSkin.xml;Materials/PetalIris.xml;Materials/PetalSuit.xml;Materials/PetalGear.xml;Materials/PetalBraid.xml;Materials/PetalTrim.xml;Materials/PetalSilk.xml;Materials/PetalLash.xml" />
 				<attribute name="Cast Shadows" value="true" />
 				<attribute name="Update When Invisible" value="true" />
 				<attribute name="Animation LOD Bias" value="0" />
@@ -10629,6 +10629,20 @@
 						<attribute name="Driving Bone" value="Chest" />
 						<attribute name="Offset Location" value="0 0.023 -0.0240000002" />
 						<attribute name="Radius" value="0.132" />
+					</variant>
+					<variant type="KawaiiPhysicsSphericalLimit">
+						<attribute name="Driving Bone" value="Pelvis" />
+						<attribute name="Offset Location" value="0 0.0399999991 -0.0260000005" />
+						<attribute name="Radius" value="0.18" />
+					</variant>
+				</attribute>
+				<attribute name="Capsule Limits">
+					<variant type="KawaiiPhysicsCapsuleLimit">
+						<attribute name="Driving Bone" value="Chest" />
+						<attribute name="Offset Location" value="0.123000003 -0.0869999975 -0.0250000004" />
+						<attribute name="Offset Rotation" value="0.707107 -0.707107 0 0" />
+						<attribute name="Radius" value="0.125" />
+						<attribute name="Length" value="0.22" />
 					</variant>
 				</attribute>
 				<attribute name="Gravity" value="0 -3.26999998 0" />
@@ -11795,7 +11809,7 @@
 											<attribute name="Is Enabled" value="true" />
 											<attribute name="Name" value="PlaitL0" />
 											<attribute name="Tags" />
-											<attribute name="Position" value="-0.00999999978 0.171000004 -0.184" />
+											<attribute name="Position" value="0.064000003 0.178000003 -0.209999993" />
 											<attribute name="Rotation" value="1 0 0 0" />
 											<attribute name="Scale" value="1 1 1" />
 											<attribute name="Variables" />
@@ -11803,7 +11817,7 @@
 												<attribute name="Is Enabled" value="true" />
 												<attribute name="Name" value="PlaitL1" />
 												<attribute name="Tags" />
-												<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+												<attribute name="Position" value="0.0500000007 -0.0869999975 -0.0350000001" />
 												<attribute name="Rotation" value="1 0 0 0" />
 												<attribute name="Scale" value="1 1 1" />
 												<attribute name="Variables" />
@@ -11811,7 +11825,7 @@
 													<attribute name="Is Enabled" value="true" />
 													<attribute name="Name" value="PlaitL2" />
 													<attribute name="Tags" />
-													<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+													<attribute name="Position" value="0.0359999985 -0.0909999982 0.0170000009" />
 													<attribute name="Rotation" value="1 0 0 0" />
 													<attribute name="Scale" value="1 1 1" />
 													<attribute name="Variables" />
@@ -11819,7 +11833,7 @@
 														<attribute name="Is Enabled" value="true" />
 														<attribute name="Name" value="PlaitL3" />
 														<attribute name="Tags" />
-														<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+														<attribute name="Position" value="0.0250000004 -0.0879999995 0.0170000009" />
 														<attribute name="Rotation" value="1 0 0 0" />
 														<attribute name="Scale" value="1 1 1" />
 														<attribute name="Variables" />
@@ -11827,7 +11841,7 @@
 															<attribute name="Is Enabled" value="true" />
 															<attribute name="Name" value="PlaitL4" />
 															<attribute name="Tags" />
-															<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+															<attribute name="Position" value="0.0179999992 -0.0839999989 0.00400000019" />
 															<attribute name="Rotation" value="1 0 0 0" />
 															<attribute name="Scale" value="1 1 1" />
 															<attribute name="Variables" />
@@ -11835,7 +11849,7 @@
 																<attribute name="Is Enabled" value="true" />
 																<attribute name="Name" value="PlaitL5" />
 																<attribute name="Tags" />
-																<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																<attribute name="Position" value="0.00899999961 -0.0900000036 0.00499999989" />
 																<attribute name="Rotation" value="1 0 0 0" />
 																<attribute name="Scale" value="1 1 1" />
 																<attribute name="Variables" />
@@ -11843,7 +11857,7 @@
 																	<attribute name="Is Enabled" value="true" />
 																	<attribute name="Name" value="PlaitL6" />
 																	<attribute name="Tags" />
-																	<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																	<attribute name="Position" value="0.00899999961 -0.0860000029 0.00400000019" />
 																	<attribute name="Rotation" value="1 0 0 0" />
 																	<attribute name="Scale" value="1 1 1" />
 																	<attribute name="Variables" />
@@ -11851,7 +11865,7 @@
 																		<attribute name="Is Enabled" value="true" />
 																		<attribute name="Name" value="PlaitL7" />
 																		<attribute name="Tags" />
-																		<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																		<attribute name="Position" value="0.0450000018 -0.0930000022 0.00400000019" />
 																		<attribute name="Rotation" value="1 0 0 0" />
 																		<attribute name="Scale" value="1 1 1" />
 																		<attribute name="Variables" />
@@ -11867,7 +11881,7 @@
 											<attribute name="Is Enabled" value="true" />
 											<attribute name="Name" value="PlaitR0" />
 											<attribute name="Tags" />
-											<attribute name="Position" value="0.00999999978 0.171000004 -0.184" />
+											<attribute name="Position" value="0.0820000023 0.178000003 -0.209999993" />
 											<attribute name="Rotation" value="1 0 0 0" />
 											<attribute name="Scale" value="1 1 1" />
 											<attribute name="Variables" />
@@ -11875,7 +11889,7 @@
 												<attribute name="Is Enabled" value="true" />
 												<attribute name="Name" value="PlaitR1" />
 												<attribute name="Tags" />
-												<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+												<attribute name="Position" value="0.0500000007 -0.0869999975 -0.0350000001" />
 												<attribute name="Rotation" value="1 0 0 0" />
 												<attribute name="Scale" value="1 1 1" />
 												<attribute name="Variables" />
@@ -11883,7 +11897,7 @@
 													<attribute name="Is Enabled" value="true" />
 													<attribute name="Name" value="PlaitR2" />
 													<attribute name="Tags" />
-													<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+													<attribute name="Position" value="0.0359999985 -0.0909999982 0.0170000009" />
 													<attribute name="Rotation" value="1 0 0 0" />
 													<attribute name="Scale" value="1 1 1" />
 													<attribute name="Variables" />
@@ -11891,7 +11905,7 @@
 														<attribute name="Is Enabled" value="true" />
 														<attribute name="Name" value="PlaitR3" />
 														<attribute name="Tags" />
-														<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+														<attribute name="Position" value="0.0250000004 -0.0879999995 0.0170000009" />
 														<attribute name="Rotation" value="1 0 0 0" />
 														<attribute name="Scale" value="1 1 1" />
 														<attribute name="Variables" />
@@ -11899,7 +11913,7 @@
 															<attribute name="Is Enabled" value="true" />
 															<attribute name="Name" value="PlaitR4" />
 															<attribute name="Tags" />
-															<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+															<attribute name="Position" value="0.0179999992 -0.0839999989 0.00400000019" />
 															<attribute name="Rotation" value="1 0 0 0" />
 															<attribute name="Scale" value="1 1 1" />
 															<attribute name="Variables" />
@@ -11907,7 +11921,7 @@
 																<attribute name="Is Enabled" value="true" />
 																<attribute name="Name" value="PlaitR5" />
 																<attribute name="Tags" />
-																<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																<attribute name="Position" value="0.00899999961 -0.0900000036 0.00499999989" />
 																<attribute name="Rotation" value="1 0 0 0" />
 																<attribute name="Scale" value="1 1 1" />
 																<attribute name="Variables" />
@@ -11915,7 +11929,7 @@
 																	<attribute name="Is Enabled" value="true" />
 																	<attribute name="Name" value="PlaitR6" />
 																	<attribute name="Tags" />
-																	<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																	<attribute name="Position" value="0.00899999961 -0.0860000029 0.00400000019" />
 																	<attribute name="Rotation" value="1 0 0 0" />
 																	<attribute name="Scale" value="1 1 1" />
 																	<attribute name="Variables" />
@@ -11923,7 +11937,7 @@
 																		<attribute name="Is Enabled" value="true" />
 																		<attribute name="Name" value="PlaitR7" />
 																		<attribute name="Tags" />
-																		<attribute name="Position" value="0 -0.0460000001 -0.00300000003" />
+																		<attribute name="Position" value="0.0450000018 -0.0930000022 0.00400000019" />
 																		<attribute name="Rotation" value="1 0 0 0" />
 																		<attribute name="Scale" value="1 1 1" />
 																		<attribute name="Variables" />
@@ -11944,7 +11958,7 @@
 											<attribute name="Scale" value="1 1 1" />
 											<attribute name="Variables" />
 											<component type="StaticModel" id="717">
-												<attribute name="Model" value="Model;Models/YulanVeil.mdl" />
+												<attribute name="Model" value="Model;Models/PetalVeil.mdl" />
 												<attribute name="Material" value="Material;Materials/Filament.xml" />
 												<attribute name="Draw Distance" value="9" />
 												<attribute name="View Mask" value="1" />

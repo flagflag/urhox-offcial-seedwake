@@ -35,6 +35,7 @@
 # Keep only the media linked from the README. Recording needs an empty or complete docs/pv.
 !/docs/
 /docs/*
+!/docs/characters.md
 !/docs/captures/
 /docs/captures/*/*
 !/docs/captures/M3/seedeast1.png
@@ -75,6 +76,9 @@
 !/docs/captures/M7/TideStep.jpg
 !/docs/captures/M7/TideSail.jpg
 !/docs/captures/M7/TideMoons.jpg
+!/docs/captures/Characters/Machines.jpg
+!/docs/captures/Characters/Xiaoman.jpg
+!/docs/captures/Characters/XiaomanHead.jpg
 
 __pycache__/
 *.py[cod]

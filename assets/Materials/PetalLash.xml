@@ -1,0 +1,6 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/PetalSilk.shader" />
+    <surfacetexture name="pigment" texture="Textures/Petal/Lash.png" type="Texture2D" />
+    <parameter name="lash" value="1.0" />
+    <cull value="none" />
+</material>
