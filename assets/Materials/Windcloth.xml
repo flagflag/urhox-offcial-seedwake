@@ -1,0 +1,6 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/Windcloth.shader" />
+    <surfacetexture name="canvas" texture="Textures/Tideforge/Sailcloth.png" />
+    <cull value="none" />
+    <shadowcull value="none" />
+</material>

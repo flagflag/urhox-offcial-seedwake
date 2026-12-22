@@ -94,7 +94,6 @@ def capture(tag, mode, width):
         args = ['-vh-route=express','-vh-riding='+tag,'-vh-hud','-vh-proof='+prefix]
     else:
         args = ['-vh-study='+mode,'-vh-prefix='+tag,'-vh-clean','-vh-camera=1']
-    args += ['-screenshot='+prefix+'-guard.png','-screenshot-frame=99999999']
     entry = path.with_suffix('.lua')
     code = OBSERVER.encode('utf8')
     with entry.open('xb') as stream:

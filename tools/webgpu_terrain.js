@@ -1,4 +1,4 @@
-// Seedwake only. UrhoX Web 1.42.5 omits the normal sampler from the
+// 守灯 only. UrhoX Web 1.42.5 omits the normal sampler from the
 // deferred terrain pass and carries float height slots into GRASS_ARGS.
 (() => {
     if (typeof window === 'undefined' || !window.GPUDevice) return;

@@ -8,11 +8,11 @@ local inlets={
     [4]={V(-15.5,-8.2,80.8),V(-9.8,-7.6,81.5)}
 }
 local journal={
-    {"眠春兰","太阳要落山了。它还以为现在是春天。"},
-    {"向风葵","你看，山脊上每一朵花，都朝着那座穹顶。"},
-    {"潮汐灯","帆尖也缺了一角。爸的船，小时候我画过好多遍。"},
-    {"紫星珊","原来站在海底，也能看见两个月亮。"},
-    {"烬心莲","在炉火里也能开花。原来它们早就走出了方舟。"}
+    {"二月兰","太阳要落山了。它还以为现在是春天。"},
+    {"风葵","你看，山脊上每一朵花，都朝着那座穹顶。"},
+    {"海灯花","帆尖也缺了一角。爸的船，小时候我画过好多遍。"},
+    {"紫珊瑚","原来站在海底，也能看见两个月亮。"},
+    {"炉心花","在炉火里也能开花。原来它们早就走出了旧站。"}
 }
 local function active(i,n)
     if i<3 then return n<=4 end
@@ -239,7 +239,7 @@ function H:attend(g,c,dt)
     elseif self.track and pick==0 then
         self.track=false
         if c.botany then
-            j:notify(p.riding and "先下鞍，再追踪花谱" or self.count==5 and "五种花粉都已带回" or "附近没有未采集的花粉")
+            j:notify(p.riding and "先下鞍，再追踪野花" or self.count==5 and "五种花粉都已带回" or "附近没有未采集的花粉")
         end
     end
     self:drift(g,p.submerged and (j.step==10 and 4 or (j.step==7 or j.step==8) and 3) or 0)

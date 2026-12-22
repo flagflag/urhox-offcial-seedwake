@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParticleSystem version="2" maxPoolSize="64">
+  <Emitter emitterName="Cutter spray">
+    <Required material="Materials/SeaSalt.xml" emitterDuration=".075" emitterLoops="1" screenAlignment="Velocity" useLocalSpace="false" sortMode="ViewProjDepth" />
+    <Spawn>
+      <Rate type="Constant" constant="185" />
+      <BurstList><Burst count="13" time="0" /></BurstList>
+    </Spawn>
+    <Modules>
+      <Module type="Lifetime"><Lifetime type="Uniform" min=".27" max=".65" /></Module>
+      <Module type="Size"><StartSize type="Uniform" min=".011 .021 .01" max=".041 .078 .02" /></Module>
+      <Module type="Velocity" inWorldSpace="false" applyOwnerScale="true">
+        <StartVelocity type="Uniform" min="-1.06 .65 .78" max="1.06 3.27 3.36" />
+      </Module>
+      <Module type="AccelerationConstant" acceleration="0 -9.81 0" alwaysInWorldSpace="true" />
+      <Module type="AccelerationDrag"><DragCoefficientRaw type="Constant" constant=".64" /></Module>
+      <Module type="ColorOverLife">
+        <ColorOverLife type="ConstantCurve">
+          <Point inVal="0" outVal=".81 1.15 1.26" />
+          <Point inVal=".56" outVal=".72 1.02 1.12" />
+          <Point inVal="1" outVal=".26 .58 .61" />
+        </ColorOverLife>
+        <AlphaOverLife type="ConstantCurve">
+          <Point inVal="0" outVal=".52" />
+          <Point inVal=".26" outVal=".82" />
+          <Point inVal="1" outVal="0" />
+        </AlphaOverLife>
+      </Module>
+    </Modules>
+  </Emitter>
+  <Emitter emitterName="Wind sheared veil">
+    <Required material="Materials/Vapour.xml" emitterDuration=".075" emitterLoops="1" screenAlignment="Square" useLocalSpace="false" sortMode="ViewProjDepth" subImagesHorizontal="4" subImagesVertical="4" interpolationMethod="Linear" />
+    <Spawn>
+      <Rate type="Constant" constant="34" />
+      <BurstList><Burst count="3" time="0" /></BurstList>
+    </Spawn>
+    <Modules>
+      <Module type="Lifetime"><Lifetime type="Uniform" min=".21" max=".51" /></Module>
+      <Module type="Size"><StartSize type="Uniform" min=".11 .13 .11" max=".31 .36 .31" /></Module>
+      <Module type="Velocity" inWorldSpace="false" applyOwnerScale="true">
+        <StartVelocity type="Uniform" min="-.86 .58 .4" max=".86 2.11 1.64" />
+      </Module>
+      <Module type="Rotation"><StartRotation type="Uniform" min="-58" max="58" /></Module>
+      <Module type="AccelerationConstant" acceleration="0 -4.7 0" alwaysInWorldSpace="true" />
+      <Module type="SizeMultiplyLife">
+        <LifeMultiplier type="ConstantCurve">
+          <Point inVal="0" outVal=".57 .57 .57" />
+          <Point inVal="1" outVal="1.6 1.6 1.6" />
+        </LifeMultiplier>
+      </Module>
+      <Module type="ColorOverLife">
+        <ColorOverLife type="Constant" constant="1.18 1.41 1.49" />
+        <AlphaOverLife type="ConstantCurve">
+          <Point inVal="0" outVal="0" />
+          <Point inVal=".2" outVal=".18" />
+          <Point inVal="1" outVal="0" />
+        </AlphaOverLife>
+      </Module>
+      <Module type="SubUV">
+        <SubImageIndex type="ConstantCurve">
+          <Point inVal="0" outVal="0" />
+          <Point inVal="1" outVal="15" />
+        </SubImageIndex>
+      </Module>
+      <Module type="ParameterDynamic">
+        <DynamicParam index="0" paramName="Erode" valueMethod="UserSet" useEmitterTime="false" spawnTimeOnly="false">
+          <ParamValue type="ConstantCurve">
+            <Point inVal="0" outVal="0" />
+            <Point inVal="1" outVal="1" />
+          </ParamValue>
+        </DynamicParam>
+      </Module>
+    </Modules>
+  </Emitter>
+</ParticleSystem>

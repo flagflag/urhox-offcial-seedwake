@@ -23,7 +23,7 @@ from scipy.interpolate import PchipInterpolator
 
 from horizon import CACHE, ROOT, BIN, run, verify, check_capture_log
 from filmcheck import digest, probe, monitor, bmp_luma, verify as validate_movie
-from score import render as mix, read_strokes, VERTICAL, BLOOMS
+from score import render as mix, read_strokes, VERTICAL, BLOOMS, RIBS, PADS, VENTS, REPLIES
 
 TMP=ROOT/'.cache/pv_frames'
 PV=ROOT/'docs/pv'
@@ -31,11 +31,13 @@ MASTER='PV_4K_60fps_Master.mp4'
 SHARE='PV_1080p_60fps_Share.mp4'
 CLIP='PV_Vertical_15s_Highlight.mp4'
 PRINTS=(MASTER,SHARE,CLIP)
-STARTS=(0,600,1200,1800,2460,3000,3600,4080)
-CUTS=STARTS+(4155,4230,4305,4380)
-LOCKS={876:'ripple',1718:'string',1731:'rupture',1976:'plunge',3210:'string',3285:'clang',
-       3351:'string',3377:'rupture',3607:'keel',**dict.fromkeys(BLOOMS,'pollen'),4080:'aperture',4155:'aperture',4230:'aperture',
-       4305:'aperture',4380:'aperture'}
+STARTS=(0,120,300,750,1350,1800,2100,2400,2700,3060,3240,3420,3720,3900,4314)
+CUTS=STARTS
+SLATES=9*len(STARTS)
+LOCKS={174:'reed',520:'resolve',646:'signal',1255:'ratchet',1298:'rupture',1526:'plunge',
+       2017:'ripple',2613:'resolve',3808:'resolve',3973:'keel',**dict.fromkeys(VENTS,'plunge'),
+       **dict.fromkeys(RIBS,'spring'),**dict.fromkeys(PADS,'ratchet'),
+       **dict.fromkeys(REPLIES,'swell'),**dict.fromkeys(BLOOMS,'pollen')}
 FRAME_SIZE=3840*2160*3+54
 REGISTRY='Projection.json'
 FF=['ffmpeg','-v','error','-hide_banner','-nostdin','-xerror']
@@ -171,24 +173,26 @@ def markers(take):
     report=checklog(take.name)
     # Frame numbers are the numbers read back from the runtime, not planned take lengths.
     assert 'VH/CINEMA resolution=3840x2160 pipeline=DeferredDesktop step=1/60s ultra=true ssr=4 ssgi=3' in report
-    assert 'VH/WRAP saved=4500 last=4499 sync=72 marks=8 hits=3' in report
+    assert f'VH/WRAP saved=4500 last=4499 sync={SLATES} marks={len(STARTS)} vents=3' in report
     assert 'media=frame-locked' in report and 'signals=100 spindle=true' in report
     assert 'cells=24' in report and 'VH/EXIT after final present' in report
-    cuts=[int(n) for n in re.findall('VH/TAKE S[1-8] first=([0-9]+)',report)]
-    passes=[int(n) for n in re.findall('VH/PASS [1-5] frame=([0-9]+)',report)]
-    cues=[int(n) for n in re.findall('VH/CUE ([0-9]+)',report)]
-    assert cuts==list(STARTS) and passes==list(CUTS[7:])
-    assert cues==list(LOCKS)[:8]
+    cuts=[int(n) for n in re.findall(r'VH/TAKE S\d+ first=(\d+)',report)]
+    cues=[int(n) for n in re.findall(r'VH/CUE (\d+)',report)]
+    assert cuts==list(STARTS) and cues==sorted(set(LOCKS)-set(BLOOMS)),(cuts,cues)
     blooms=[(int(j),int(n)) for j,n in re.findall(r'VH/BLOOM plant=(\d+) f=(\d+)',report)]
     assert blooms==list(enumerate(BLOOMS,1))
-    assert len(re.findall(r'VH/IBL S\d source=\w+ cloud=true',report))==8
-    assert 'Plate1 id=24 impact=3285' in report and 'Tank1 id=23 impact=3377' in report
-    tags=re.compile(r'^VH/(?:CINEMA|IBL|CIRRUS|READY|CHOIR|TAKE|PASS|CUE|BLOOM|STROKE|FRACTURE|WRAP|EXIT|PRISM|ARCHIVE|NURSERY)\b')
+    assert len(re.findall(r'VH/IBL S\d+ source=\w+ cloud=true',report))==len(STARTS)
+    assert re.findall(r'VH/CURRENT delivered=(\d)',report)==['1','2']
+    assert re.findall(r'VH/RIB index=(\d)',report)==['1','2','3']
+    assert re.findall(r'VH/TREAD side=(\d)',report)==['2','3','3','3']
+    assert re.findall(r'VH/VENT valve=(\d)',report)==['1','2','3']
+    assert 'VH/STAGE 09->10' in report and 'VH/STAGE 13->14' in report
+    tags=re.compile(r'^VH/(?:CINEMA|IBL|CIRRUS|READY|CHOIR|TAKE|STAGE|CURRENT|RIB|TREAD|VENT|CUE|BLOOM|STROKE|FRACTURE|WRAP|EXIT|PRISM|ARCHIVE|NURSERY)\b')
     kept=[s for s in report.splitlines() if tags.match(s)]
     sources=[json.loads(line) for line in string(CACHE/'runs.jsonl').splitlines() if take.name in line]
     return dict(scene_sha256=digest(TARGET),processes=[{k:r[k] for k in ('tag','pid','started','entry','width','height')}
-                for r in sources],runtime=BIN.name,slates=72,source_frames=4500,rail_fps=60,starts=cuts,
-                passes=passes,events=cues,blooms=[n for _,n in blooms],receipts=kept)
+                for r in sources],runtime=str(BIN / "UrhoXRuntime.exe"),slates=SLATES,source_frames=4500,rail_fps=60,starts=cuts,
+                events=cues,blooms=[n for _,n in blooms],receipts=kept)
 
 
 def shoot():
@@ -203,10 +207,9 @@ def shoot():
     slate['orchestra']=synthesize(take)
     dump(take/'slate.json',slate)
     bank=ingest(take)
-    guard='-screenshot='+(take/'unused.png').as_posix()
-    arguments=[guard,'-screenshot-frame=99999999','-vh-camera=1','-vh-clean','-vh-atlas',
+    arguments=['-vh-camera=1','-vh-clean','-vh-atlas',
                '-vh-director='+take.as_posix(),'-vh-bank='+bank.as_posix()]
-    announce('Recording eight takes, 4,500 native 3840 x 2160 frames')
+    announce(f'Recording {len(STARTS)} takes, 4,500 native 3840 x 2160 frames')
     start=time.monotonic()
     run('main.lua',take.name,arguments,3840,2160)
     slate['record_seconds']=round(time.monotonic()-start,2)
@@ -220,12 +223,9 @@ def shoot():
 
 def check_burst(check, levels):
     """Detect a clipped reflection that the whole-frame black/white test misses."""
-    # Each rupture lasts 0.721 s. The flare belongs in the core of the effect,
-    # but a saturated disc over the foreground rider is a defective take.
+    # Inspect the gate and all three releases of steam for clipped foregrounds.
     windows=[]
-    for frame,kind in LOCKS.items():
-        if kind!='rupture':
-            continue
+    for frame in (1298,*VENTS):
         end=frame+44
         coverage,idx=max((levels[i],i) for i in range(frame,end))
         windows.append(dict(first=frame,last=end-1,peak_frame=idx,
@@ -237,11 +237,25 @@ def check_burst(check, levels):
     # In the tight orbit before the gate, a glint off the wet mount can
     # hide the rider without clipping the whole frame. Neither lightning
     # nor a rupture is cued in this section. Never repair a rejected frame.
-    fraction,idx=max((levels[i],i) for i in range(1593,1681))
-    check['chase_highlights']=dict(first=1593,last=1680,peak_frame=idx,
+    fraction,idx=max((levels[i],i) for i in range(1143,1231))
+    check['chase_highlights']=dict(first=1143,last=1230,peak_frame=idx,
                                    fraction_over_246=round(fraction,7))
     if fraction>.01:
         raise ValueError(f'Rider reflection at f{idx:05d}: {fraction:.2%} of the luma grid')
+
+
+def check_flicker(luma):
+    # A single wet highlight can bloom across the frame without clipping much
+    # of it. Measure only the part of a jump that reverses on the next frame.
+    peaks=[]
+    for start,end in zip(CUTS,CUTS[1:]+(len(luma),)):
+        delta=np.diff(luma[start:end])
+        pulse=(abs(delta[:-1])+abs(delta[1:])-abs(delta[:-1]+delta[1:]))*.5
+        peak=int(pulse.argmax())
+        peaks.append(dict(frame=start+1+peak,excursion=round(float(pulse[peak]),3)))
+        if pulse[peak] > 255*.05:
+            raise ValueError(f'Single-frame flash at f{start+1+peak:05d}: {pulse[peak]:.2f} luma')
+    return peaks
 
 
 def rushes(take):
@@ -255,14 +269,16 @@ def rushes(take):
         table[p.name]=st.st_mtime_ns
     # Fingerprint consecutive native BMPs in presentation order as we read them.
     originals=hashlib.sha256()
-    clipping=[]
+    clipping,luma=[],[]
     def pictures():
         for number,plane in enumerate(bmp_luma(take,0,4500,originals),1):
             if number%500==0: announce(f'Picture check {number} / 4500')
             clipping.append(float(np.mean(plane>246.)))
+            luma.append(float(plane.mean()))
             yield plane
     check=monitor(pictures())
     check_burst(check,clipping)
+    check['flicker_peaks']=check_flicker(luma)
     check['bmp_sequence_sha256']=originals.hexdigest()
     assert not any(check['luma_extremes']) and not check['frozen_pairs'],check
     if (take/'pictures.json').exists(): assert json.loads(string(take/'pictures.json'))==table
@@ -310,7 +326,7 @@ def encoder(w,h,cuts,preset):
 
 
 def mux(title,bitrate):
-    return ['-metadata','title=Seedwake | '+title,'-metadata','artist=Seedwake',
+    return ['-metadata','title=守灯 · 红帆归港 | '+title,'-metadata','artist=守灯',
             '-c:a','aac','-b:a',bitrate,'-ar','48000','-ac','2','-movflags','+faststart',
             '-video_track_timescale','60000','-f','mp4']
 
@@ -325,17 +341,16 @@ def encode(take,out,which):
                                                  '-level:v','5.2','-tune','film']
         subprocess.run(base+raw+sound+params+mux('4K','320k')+[str(out/MASTER)],check=True)
     elif which==SHARE:
-        # Force all cuts, including the five final render passes. Keep the IDRs
-        # inside each shot evenly spaced so none falls just before a transition.
-        inserts=(155,304,453,  750,900,1050,  1350,1500,1650,  1945,2075,2205,2335,
-                 2595,2730,2865,  3120,3230,3345,3475,  3720,3840,3960)
-        keys=tuple(sorted(CUTS+inserts))
-        # Two-pass bitrate weights for the canopy, red grass, rain, dive and foreground action.
+        # Evenly spaced keyframes in each shot, never one just before a cut.
+        keys=[]
+        for a,b in zip(CUTS,CUTS[1:]+(4500,)):
+            count=(b-a+149)//150
+            keys.extend(a+(b-a)*k//count for k in range(count))
+        # Preserve scales, moving grass, rain, the waterline and spray.
         zones='/'.join((
-            '0,23,b=1.29','126,176,b=1.22','177,246,b=1.06',
-            '574,599,b=1.22','600,1040,b=1.06','1460,1590,b=1.04',
-            '1800,1849,b=1.24','1850,1994,b=1.16','1995,2049,b=1.28',
-            '2050,2220,b=1.08','2670,2780,b=1.04','3000,3140,b=1.05'))
+            '0,167,b=1.16','300,749,b=1.12','750,1297,b=1.04','1298,1349,b=1.19',
+            '1350,1544,b=1.19','1545,1599,b=1.28','1600,1770,b=1.08',
+            '2100,2340,b=1.08','2700,2860,b=1.09','3420,3660,b=1.06'))
         # Prioritise fine detail in the action area. addroi passes QP offsets
         # to x264 as frame metadata. It leaves the full raster untouched.
         priority=(
@@ -365,7 +380,7 @@ def encode(take,out,which):
         source=['-f','rawvideo','-pixel_format','bgr24','-video_size','1215x2160','-framerate','60',
                 '-i','pipe:0','-i',str(take/'reprise.wav'),'-map','0:v:0','-map','1:a:0']
         params=encoder(1080,1920,times_vertical(),'slow')+['-level:v','4.2','-crf','16','-maxrate','29M','-bufsize','34M']
-        cmd=base+source+params+mux('A Door for the Wind / 15 s','192k')+[str(out/CLIP)]
+        cmd=base+source+params+mux('竖屏精华 / 15 秒','192k')+[str(out/CLIP)]
         with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
             for image in portrait(take): proc.stdin.write(image)
             proc.stdin.close()

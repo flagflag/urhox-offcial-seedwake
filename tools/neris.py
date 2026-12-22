@@ -101,8 +101,7 @@ def ride(tag):
     folder=horizon.CACHE
     if list(folder.glob(tag+'.*')) or list(folder.glob(tag+'_*.png')):
         raise FileExistsError('Choose a fresh ride name')
-    args=['-vh-route=express','-vh-riding='+tag,'-vh-hud','-vh-proof='+(folder/tag).as_posix(),
-          '-screenshot='+(folder/(tag+'-guard.png')).as_posix(),'-screenshot-frame=99999999']
+    args=['-vh-route=express','-vh-riding='+tag,'-vh-hud','-vh-proof='+(folder/tag).as_posix()]
     horizon.run('main.lua',tag,args,1920,1080,limit=145)
     notes=(folder/(tag+'.txt')).read_text('utf8')
     horizon.check_capture_log(folder/(tag+'.log'),notes)
@@ -119,9 +118,7 @@ def capture(study, tag, only='', width=1920):
     folder = horizon.CACHE
     if (folder / (tag + '.joints')).exists() or list(folder.glob(tag + '_*.png')):
         raise FileExistsError('Choose a fresh sitting name')
-    args = ['-vh-study=' + study, '-vh-prefix=' + tag, '-vh-clean', '-vh-camera=1',
-            '-screenshot=' + (folder / (tag + '-guard.png')).as_posix(),
-            '-screenshot-frame=99999999']
+    args = ['-vh-study=' + study, '-vh-prefix=' + tag, '-vh-clean', '-vh-camera=1']
     if only:
         assert re.fullmatch('[A-Za-z0-9_]+', only)
         args.append('-vh-only=' + only)

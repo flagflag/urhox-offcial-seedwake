@@ -63,8 +63,9 @@ local function objective(v,g,w)
         and j.button~="C" and j.button~="鼠标"
     local d=g.dial
     local tag=Book.roman[j.act].."    /    "..Book.acts[j.act]
-    if j.detour then tag="野外花谱    "..f.count.." / 5"
+    if j.detour then tag="野花册    "..f.count.." / 5"
     elseif j.step==1 then tag=tag.."    "..floor(g.pressure.wind*100).."%"
+    elseif j.step==4 and g.player.riding then tag=tag.."    桥灯  "..(g.homeward.count-1).." / 2"
     elseif j.step==12 then tag=tag.."    "..g.pressure.count.." / 3" end
     local title=j.detour and f.name or j.title
     local y=130
@@ -128,7 +129,7 @@ local function vitality(v,g,w,h)
     elseif p.riding then s=tostring(floor(p.speed*3.6+.5))
     elseif p.crouched then s="蹲行"
     elseif p.slide>0 then s="滑铲"
-    elseif g.focus.pulse>0 then s="潮音回响" end
+    elseif g.focus.pulse>0 then s="探灯扫描" end
     if hp<100 or s~="" then
         local x,y=48,h-70
         shade(v,83,y,181,88,179)
@@ -144,7 +145,7 @@ local function vitality(v,g,w,h)
             P.label(v,x+32+P.width(v,s,29,.6),y+15,p.riding and "km/h" or "m",16,P.ice,P.left,255,.3)
         else
             P.crest(v,x,y,32,c)
-            P.label(v,x+35,y,s~="" and s or "涅里斯",16,P.foam,P.left,253,.6,true)
+            P.label(v,x+35,y,s~="" and s or "小满",16,P.foam,P.left,253,.6,true)
         end
         if hp<100 then
             P.label(v,x+220,y+9,tostring(floor(hp+.5)),16,c,P.right,251,.4,true)
@@ -215,7 +216,7 @@ local function dialogue(v,g,w,h)
             if j.plate then
                 P.posy(v,j.plate,-73,-4,65*k)
                 P.title(v,-23,-16,j.toast,26,P.foam)
-                P.label(v,-23,15,"花谱    "..g.flowers.count.." / 5",16,P.gold,P.left,255,1.1)
+                P.label(v,-23,15,"野花册    "..g.flowers.count.." / 5",16,P.gold,P.left,255,1.1)
             else
                 P.envelope(v,0,-18,24,P.gold,true)
                 P.label(v,0,12,j.toast,19,P.foam,P.mid,255,1.3)
@@ -232,7 +233,8 @@ local function dialogue(v,g,w,h)
         P.rose(v,81,84,82)
         P.print(v,"WakeTitle.png",135,53,263,59)
         P.label(v,53,146,Book.wordmark,14,P.gold,P.left,255,5,true)
-        P.label(v,52,183,"航道重开    /    "..g.network.count.." 座灯塔已点亮",19,P.foam,P.left,255,1.1)
+        local arrival=g.homeward.called and ("    ·    "..g.homeward.count.." 艘船归港") or ""
+        P.label(v,52,183,"航道重开    /    "..g.network.count.." 座灯塔已点亮"..arrival,19,P.foam,P.left,255,1.1)
         if g.dial.passage~="" then
             watermark(v,g.dial.passage,72,224,39,P.gold)
             P.label(v,102,224,g.dial.passage,17,P.sand,P.left,250,1.4)
@@ -242,11 +244,11 @@ local function dialogue(v,g,w,h)
             local y=h-57
             if not j.reply then
                 P.key(v,x-142,y,"E",P.mint)
-                P.label(v,x-94,y,"回三闪",18,P.foam,P.left,255,1,true)
+                P.label(v,x-94,y,"闪灯回应",18,P.foam,P.left,255,1,true)
             end
             local left=j.reply and x-71 or x+7
             local width=P.key(v,left,y,"Esc",P.paper)
-            P.label(v,left+width+13,y,"远征手记",17,P.foam,P.left,255,1,true)
+            P.label(v,left+width+13,y,"守灯手记",17,P.foam,P.left,255,1,true)
         end
     end
 end
@@ -272,6 +274,9 @@ function Pane:Render(v)
     if not s.open and not s.menu and (not g.arrival or g.arrival.reveal>0) then
         if g.orbit.free then
             if s.flyTime>0 then message(v,w*.5,h-48,"自由相机    WASD  移动    空格 / 右键  升降    滚轮  焦距    F9  返回",15,P.ice,s.flyTime) end
+        elseif g.homeward.filming then
+            P.fade(v,0,h-135,w,135,P.ink,0,146,true)
+            message(v,w*.5,h-57,g.homeward.line,22,P.foam,1.)
         else
             if g.hurt>0 then
                 P.fade(v,0,0,w*.19,h,P.coral,147*g.hurt,0)

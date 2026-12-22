@@ -1,4 +1,4 @@
--- Seedwake. Standalone character scaffold and baked stage.
+-- 守灯 (KEEP THE LIGHT). Standalone character scaffold and baked stage.
 ---@type Scene
 local scene_
 ---@type Camera
@@ -14,6 +14,8 @@ local Finish=require "Game.Finish"
 local Weather=require "Game.Weather"
 ---@type ArkWeather
 local weather_
+---@type fun(underwater:boolean)
+local lens_
 ---@type WorldTerrain
 local coast_
 ---@type table<string,any>
@@ -107,6 +109,7 @@ function Start()
     end
     SubscribeToEvent(scene_,"SceneDrawableUpdateFinished","ConformRig")
     weather_=Weather.new(scene_,camera_,opt)
+    lens_=require("Game.OpticalLens")(renderer:GetViewport(0),weather_.zone)
     if opt.survey then
         survey_=require("_proc.Mirrors").new(scene_,opt.survey,report)
     elseif opt.probes~="0" then
@@ -147,7 +150,9 @@ end
 function AfterMove(_,data)
     if game_ then game_:after(data:GetFloat("TimeStep")) end
     Meadow.cull(camera_)
-    weather_:afterMove(camera_.node.worldPosition.y<0)
+    local submerged=camera_.node.worldPosition.y<0
+    weather_:afterMove(submerged)
+    lens_(submerged)
 end
 
 function ConformRig()
@@ -178,7 +183,8 @@ function HandleUpdate(_,eventData)
     end
     if shoals_ then
         local swimmer=hero_.state=="Dive" and hero_.actor.worldPosition+Vector3.UP*.94 or nil
-        shoals_:update(weather_.fixedTime or weather_.elapsed,director_ and 1./60 or dt,swimmer)
+        local cast=opt.director and (director_ --[[@as PVDirector]]).cast or nil
+        shoals_:update(weather_.fixedTime or weather_.elapsed,director_ and 1./60 or dt,swimmer,swimmer and cast or nil)
     end
     if director_ then return end
     -- Loading views crossing the exhibition must not start its media clock.

@@ -107,9 +107,7 @@ function J:stage(g,n,quiet)
         g:effect("chapter",g.player:point(),V.ZERO,self.act)
     end
     local p=g.player
-    if n==1 and g.sound and not g.arrival then
-        g.sound:whistle()
-    elseif n==2 then
+    if n==2 then
         g:feedback("resolve",p:point(),"风向已测定")
     elseif n==4 then
         p.checkpoint=g.herd[1].node.worldPosition+V(0,.21,0)
@@ -138,7 +136,7 @@ function J:stage(g,n,quiet)
         g.weather.targetStorm=.97
     elseif n==13 then
         p.checkpoint=V(-21,2.24,200)
-        self:notify("三阀已通  ·  镇渊让出航道")
+        self:notify("三阀已通  ·  铁蟹让出航道")
     elseif n==14 then
         p.checkpoint=V(-26,2.22,215.)
         self.visible=0.
@@ -172,6 +170,7 @@ function J:again(g)
     g.pressure:clear()
     g.hp,g.bruise,g.hurt,g.boarded=100.,0.,0.,false
     g.dial:clear()
+    g.homeward:reset()
     g.puffers:reset()
     g.flowers:clear()
     g.focus:resetJournal()
@@ -241,7 +240,7 @@ function J:recover(g)
             a.node:SetWorldTransform(V(-28.3,deckY,-51),Q.IDENTITY)
         end
     elseif self.step==14 then g.orbit.yaw=180. end
-    self:notify("已回到最近的同步点",2.66)
+    self:notify("已回到最近的落脚点",2.66)
     g.report("VH/RECOVER checkpoint="..self.step.." xyz="..p.checkpoint:ToString())
 end
 
@@ -255,7 +254,11 @@ function J:ascend(g)
     local lit=net.count
     net:illuminate(t-8.56)
     if lit<100 and net.count==100 then g:feedback("resolve",net.position+V.UP*.21) end
-    if self.reply then net:answer(gameTime-self.reply,g.dial.passage) end
+    if self.reply then
+        local elapsed=gameTime-self.reply
+        net:answer(elapsed,g.dial.passage)
+        if elapsed<3. then g.dial:releaseLights(net.position,elapsed) end
+    end
     local loc=net.position+V.UP*.139
     local level=rise(.05,1.57,t)
     local q=self.foot:Lerp(loc,level)
@@ -296,25 +299,27 @@ function J:guide(g,position)
         -- Use the body, not the animated socket, as the bearing while it bows.
         target=animal.node.worldPosition+V.UP*2.57
         touch=n==3 and self:within(g.adjacent,3.46)
-        if touch then key,text="E","骑上掠风"
-        elseif n==3 then key,text="W","迎向掠风，靠近鞍座"
+        if touch then key,text="E","骑上帆鹿"
+        elseif n==3 then key,text="W","迎向帆鹿，靠近鞍座"
         else key,text="W","向红色双帆靠近" end
     elseif n==4 then
         target=q.z< -132 and V(-26,13.76,-122) or V(-26,13.97,-48)
         if not p.riding then
             target=animal.node.worldPosition+V.UP*2.57
             touch=self:within(g.adjacent,3.46)
-            key,text=touch and "E" or "W",touch and "重新上鞍" or "回到掠风身边"
-        elseif p.speed<1 then key,text="W","骑着掠风向断桥出发"
+            key,text=touch and "E" or "W",touch and "重新上鞍" or "回到帆鹿身边"
+        elseif p.speed<1 then key,text="W","骑着帆鹿向断桥出发"
+        elseif q.z> -180 and q.z< -77 and g.homeward.count<3 then
+            key,text="Shift",p.mode=="gallop" and "保持疾驰，点亮桥灯" or "加速点灯，为小艇引路"
         elseif p.speed>12 then text=q.z< -132 and "沿草甸驰向断桥" or "穿过断桥，靠近闸门"
-        else key,text="W","沿桥面向前，叩潮会让路" end
+        else key,text="W","沿桥面向前，响钳会让路" end
     elseif n==5 then
         target=g.damage.lock:LocalToWorld(V(0,2.65,-1.24))
         if self.gust>0 then text,progress="双帆送风，等闸门打开",self.gust
         elseif not p.riding then
             target=animal.node.worldPosition+V.UP*2.57
             touch=self:within(g.adjacent,3.46)
-            key,text=touch and "E" or "W",touch and "上鞍，借双帆开闸" or "回到掠风身边"
+            key,text=touch and "E" or "W",touch and "上鞍，借双帆开闸" or "回到帆鹿身边"
         elseif not self:within((target-q).length,23) then key,text="W","骑近风闸"
         else key,text,touch="E","扬帆开闸",true end
     elseif n==6 then
@@ -334,7 +339,7 @@ function J:guide(g,position)
             text=d.first==0 and "跟展柜的光游回去，两站都有信" or "跟展柜的光回去，找另一封信"
         elseif d.selected==1 and (d.lift>0 or d:byBell(at)) then
             if d.first==0 then self.line=0. end
-            text=d.lift>0 and "气泡正托起记录器" or "松开移动键，陪蜜栗豚停一拍"
+            text=d.lift>0 and "气泡正托起记录器" or "松开移动键，陪泡泡鱼停一拍"
             progress=(d.pause+d.lift)/1.48
         elseif gap<13 and at.y<target.y-2.8 then key,text="空格","向鱼群上浮"
         elseif gap<13 and at.y>target.y+2.8 then key,text="Shift","向鱼群下潜"
@@ -342,12 +347,12 @@ function J:guide(g,position)
             if d.first==0 then self.line=0. end
             key,text="W",d.lit==0 and "穿过银鱼群，让鳐灯照进铜壳" or "沿鱼群横游，点亮剩下的铜肋"
         elseif d.first~=0 and gap>13 and q.z<36 then
-            key,text="W",d.fast and "顺鳐翼借流，潜深可听珊瑚" or "从珊瑚上游过，向上可借流"
-        elseif d.selected==1 then key,text="W","游向西站的蜜栗豚"
+            key,text="W",d.fast and "顺鳐翼借流，潜深可拾珊瑚光" or "游过珊瑚拾光，向上可借流"
+        elseif d.selected==1 then key,text="W","游向西站的泡泡鱼"
         else key,text="W","游向东站的银鱼群" end
     elseif n==8 then
         target=(q.z<37.8 and abs(q.x+26)>3.46) and V(-26,-8.63,38.64) or V(-26,-8.63,51)
-        key,text="W","游进蓝色展厅"
+        key,text="W","游进水下展厅"
     elseif n==9 then
         target=self.seed.worldPosition
         touch=self:within((q+V.UP*.94-target).length,3.67)
@@ -427,7 +432,7 @@ function J:guide(g,position)
     local f=g.flowers
     self.detour=f.track and f.index~=0 and not self.edge
     if self.edge then
-        key,text="R","已偏离路线，返回同步点"
+        key,text="R","已偏离路线，返回落脚点"
         target=p.checkpoint
         touch=false
     elseif self.detour then
@@ -440,7 +445,7 @@ function J:guide(g,position)
         elseif f.ready then key,text="E","采集花粉"
         elseif f.pollinated[f.index] then key,text="W","靠近盛开的花朵"
         elseif f.dist<19.72 and p.resonating>0 then text="等待花朵绽放"
-        elseif f.dist<19.72 then key,text="F","用潮音唤醒花朵"
+        elseif f.dist<19.72 then key,text="F","用探灯唤醒花朵"
         else key,text="W","跟随青色花标" end
     end
     if self.edge or self.detour then progress=nil end
@@ -480,8 +485,7 @@ end
 ---@param answer integer|nil
 function J:update(g,c,dt,answer)
     local p=g.player
-    local aging=self.elapsed+dt
-    self.elapsed=aging
+    self.elapsed=self.elapsed+dt
     self.idle=p.speed<.5 and self.idle+dt or 0.
     self.timer=self.timer+dt
     self.line=max(0.,self.line-dt)
@@ -496,10 +500,9 @@ function J:update(g,c,dt,answer)
         if self.step==15 and not self.manual and (c.dx~=0 or c.dy~=0) then self.manual=self.timer end
         if self.step==16 and c.use and self.timer>1.6 and not self.reply then
             self.reply=self.timer
-            self.label="已回灯，留下看星空"
-            self.subtitle,self.line="三闪。爸，顺着灯光回家吧。",4.4
-            g.dial:play(g,true)
-            g:feedback("resolve",p:point(),"已回灯")
+            self.label="已闪灯回应，留下看星空"
+            self.subtitle,self.line="爸，顺着这道光回家吧。",4.4
+            g:feedback("resolve",p:point(),"已闪灯回应")
             g.report("VH/REPLY "..g.dial.passage)
         end
         self:ascend(g)
@@ -557,13 +560,13 @@ function J:update(g,c,dt,answer)
             self:notify(answer==1 and "西站来信  ·  西舷先到水" or "东站来信  ·  东舷先到水")
         end
         self.mail=answer
-        self.subtitle=answer==1 and "你父亲的船每次进港，都会隔着雾鸣三声短笛。" or "涅里斯，我把灯芯封在旧航图前。"
+        self.subtitle=answer==1 and "「你爸说，隔着一整个海湾，他也认得你窗边那盏灯。」" or "「灯是我熄的。再亮下去，船都会撞上断桥。」"
         self.line=5.84
     elseif n==8 and q.z>43 and abs(q.x+26)<15 then self:stage(g,9)
     elseif n==9 and c.use and self:within((q+V.UP*.94-self.seed.worldPosition).length,3.67) then
         self.key=true
         self.seed.enabled=false
-        g.dial:play(g,false)
+        for _,spark in ipairs(g.dial.sparks) do spark.enabled=false end
         g:effect("remember",self.seed.worldPosition,V.UP,1)
         g:feedback("resolve",self.seed.worldPosition,"已取回灯芯")
         self:stage(g,10)

@@ -292,6 +292,17 @@ def refine(g,skeleton,idx,vals,loops=272,anchor=.01):
     active&=~((g.cape&~yoke)|g.braid_ends|(g.apron&(y<.876)))
     active&=~((y>1.399)&(z>.040))
     active&=(yoke|g.arms|((y>1.104)&(ax>.055))|((y<1.0)&(y>.342)))
+    anchor3D=np.full(len(x),anchor)
+    anchor3D[(y>1.133)&(y<1.321)&(z<.09)&(ax>.083)&(ax<.223)]=.0014
+    anchor3D[yoke]=.003
+    anchor3D[(y>.735)&(y<.957)&(ax<.18)&~g.arms]=.003
+    anchor3D[(y>1.14)&(y<1.32)&(z>.11)&(ax<.114)]=.009
+    anchor3D[g.apron]=.07
+    return fit_surface(g,rig,idx,vals,active,anchor3D,loops)
+
+
+def fit_surface(g,rig,idx,vals,active,anchor3D,loops):
+    """Solve on welded corners after each costume has classified its own seams."""
     edges=g.edges[active[g.edges].any(axis=1)]
     take,r=np.unique(edges.ravel(),return_inverse=True)
     edges=r.reshape(-1,2)
@@ -315,12 +326,6 @@ def refine(g,skeleton,idx,vals,loops=272,anchor=.01):
     basis=V.reshape(len(take),4,-1)
     # Largest eigenvalue of the per-point Gram matrix bounds the step.
     magnitude=np.linalg.eigvalsh(basis@basis.transpose(0,2,1))[:,-1]
-    anchor3D=np.full(len(x),anchor)
-    anchor3D[(y>1.133)&(y<1.321)&(z<.09)&(ax>.083)&(ax<.223)]=.0014
-    anchor3D[yoke]=.003
-    anchor3D[(y>.735)&(y<.957)&(ax<.18)&~g.arms]=.003
-    anchor3D[(y>1.14)&(y<1.32)&(z>.11)&(ax<.114)]=.009
-    anchor3D[g.apron]=.07
     pin=anchor3D[take]*scale
     # First solve for all poses. Three robust passes redistribute strain
     # from the most compressed or stretched edges onto their neighbours.

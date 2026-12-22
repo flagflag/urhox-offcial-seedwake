@@ -155,6 +155,14 @@ float water_caustics(vec3 seabed, float rest_height) {
 
 // The visual wake is an authored material input, independent of the engine wave/velocity/query field.
 #include "Water/WaterWake.shaderinc"
+// RGB = surface froth, entrained air, breakers. A = displacement in metres.
+uniform sampler2D packet_map : filter_linear, repeat_disable;
+uniform vec4 packet_grid=vec4(0.);
+vec4 packet_sample(vec2 pos) {
+    vec2 uv=(pos-packet_grid.xy)*packet_grid.z;
+    if(packet_grid.w<=0. || any(lessThan(uv,vec2(.002))) || any(greaterThan(uv,vec2(.998)))) return vec4(0.);
+    return textureLod(packet_map,uv,0.)*packet_grid.w;
+}
 uniform int wake_count = 0;
 uniform vec4 wake_bounds = vec4(0.0);
 uniform vec4 wake_segments[96]; // Three vec4 values per segment; matches WaterWake.lua's upload budget.
@@ -183,6 +191,7 @@ void vertex() {
     vec2 from_center = abs(rest_position.xz - wave_fade.xy);
     float edge_fade = 1.0 - smoothstep(wave_fade.z, wave_fade.w, max(from_center.x, from_center.y));
     VERTEX += water_wave_offset(rest_position) * edge_fade;
+    VERTEX.y+=packet_sample(VERTEX.xz).a*edge_fade;
 #endif
     // NORMAL keeps the flat mesh normal: refraction offsets by its difference to the pixel normal.
 }
@@ -214,6 +223,15 @@ void fragment() {
     vec2 detail = (fine.xy * 0.6 + coarse * 0.55) * detail_strength;
     float detail_variance = (fine.z * 0.36 + coarse_texel.a * 2.0 * 0.3025) * detail_strength * detail_strength;
 
+    // Wind capillaries below a pixel become roughness instead of moving highlights.
+    float footprint=max(length(dFdx(world_xz)),length(dFdy(world_xz)));
+    float resolved=1.-smoothstep(.019,.096,footprint);
+    vec2 cap_uv=rotated_xz*1.63+wind_direction*t*.162;
+    vec2 cap_dx=dFdx(cap_uv),cap_dy=dFdy(cap_uv);
+    vec2 capillary=vec2(0.);
+    if(resolved>0.) capillary=textureGrad(detail_map,cap_uv,cap_dx,cap_dy).rg*2.-1.;
+    detail+=capillary*(.17*resolved);
+    detail_variance+=.00026*(1.-resolved);
     vec3 wave_normal = water_wave_normal(rest_position);
 
     // SCENE_DEPTH_WITHOUT_WATER is the view depth of the scene behind this pixel; the difference to the surface is
@@ -250,6 +268,20 @@ void fragment() {
     // Fraction of the light the foam layer intercepts.
     vec4 wake = wake_field(VERTEX.xz);
     float wake_foam=wake.z*smoothstep(.094,.73,lace+.21*bubbles);
+    vec4 pack=packet_sample(VERTEX.xz);
+    if(packet_grid.w>0. && dot(abs(pack),vec4(1.))>.001) {
+        vec2 e=vec2(.21875,0.);
+        vec2 slope=vec2(packet_sample(VERTEX.xz-e).a-packet_sample(VERTEX.xz+e).a,
+                        packet_sample(VERTEX.xz-e.yx).a-packet_sample(VERTEX.xz+e.yx).a)/.4375;
+        wake.xy+=slope*(1.-smoothstep(.15,.54,footprint));
+        float white_lip=smoothstep(.11,.38,pack.a+.13*(lace+bubbles-.87));
+        float broken=clamp(pack.r*1.35+pack.b*.43,0.,1.);
+        float net=smoothstep(.32,.77,.65*lace+.51*bubbles+.34*broken);
+        float lace_edge=smoothstep(.24,.68,.65*bubbles+.61*lace+.41*pack.r);
+        float surface=broken*(.086+.94*net)*(.64+.36*lace_edge);
+        wake_foam=max(wake_foam,clamp(max(surface,white_lip*(.56+.46*lace_edge)),0.,1.));
+        wake.w+=pack.g*.31;
+    }
     // Light the entry ring on the moving wave itself. A flat decal floats in troughs.
     float elapsed=t-entry.z;
     if(elapsed>=0. && elapsed<2.31){
@@ -275,7 +307,7 @@ void fragment() {
     // Opacity of the foam layer; 0 keeps the medium transmission and scattering.
     ALPHA = foam;
     WATER_ABSORPTION = absorption;
-    WATER_SCATTERING = scattering;
+    WATER_SCATTERING = scattering+vec3(.009,.043,.034)*pack.g;
     WATER_PHASE_G = 0.3;
 #ifdef OCEAN_CAUSTICS
     if (caustics_enabled > 0.5) {
@@ -318,6 +350,9 @@ void fragment() {
     foam_glow = .36*foam_color.rgb * sun_color *
         (foam * max(phase - 0.25 / 3.14159265, 0.0) * sun_cos / (sun_cos + max(view.y, 0.05)) * daylight);
 #endif
+    float rim_light=pow(clamp(.5-.5*dot(view,sun_direction),0.,1.),3.);
+    emission+=vec3(.042,.48,.371)*sun_color*daylight*
+        (.009*pack.g+(.049+.32*rim_light)*max(0.,pack.a));
     EMISSION = emission * sss_strength * transmission + foam_glow;
     if(CAMERA_POSITION_WORLD.y<0. && survey_lamp.w>0.) {
         float path_m=length(VERTEX-CAMERA_POSITION_WORLD);

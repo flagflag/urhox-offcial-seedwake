@@ -286,8 +286,7 @@ function F:update(dt,swimmer)
     if #self.shards==0 and not swimmer and trails.count==0 and not trails.heads[0] then return end
     local floats=0
     local ocean=self.ocean
-    local clock=ocean:GetTime()
-    trails:begin(clock)
+    local clock=trails.now
     local contact=0.
     if swimmer and swimmer.y> -4.6 and swimmer.y<3.14 then
         local surface=ocean:SampleSurface(V(swimmer.x,0,swimmer.z),clock)
@@ -368,7 +367,6 @@ function F:update(dt,swimmer)
         end
         trails:touch(i,p,breaking)
     end
-    trails:apply()
     if floats>self.highWater then
         self.highWater=floats
         self.report("VH/FLOATING now="..floats.." entered="..self.wake)

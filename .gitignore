@@ -3,6 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/LOCAL-DEV.md
 !/Play.cmd
 !/Play-beta79.cmd
 !/Play.ps1
@@ -28,6 +29,7 @@
 /scripts/schedule-checks/
 !/tools/
 /tools/install*
+!/tools/install_post_process.py
 /tools/editor_mcp.py
 
 # Keep only the media linked from the README. Recording needs an empty or complete docs/pv.
@@ -56,6 +58,10 @@
 !/docs/captures/M6/SeedwakeBook.png
 !/docs/captures/M6/SeedwakeIntro.png
 !/docs/captures/M6/DockTitle.png
+!/docs/captures/M6/HomewardSail.jpg
+!/docs/captures/M6/HomewardBells.jpg
+!/docs/captures/M6/HomewardFleet.jpg
+!/docs/captures/M6/HomewardLetter.jpg
 !/docs/captures/M6/VoyageGate.png
 !/docs/captures/M6/VoyageWest.png
 !/docs/captures/M6/VoyageEast.png

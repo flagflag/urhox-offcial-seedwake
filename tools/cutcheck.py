@@ -17,15 +17,13 @@ from filmcheck import probe
 from score import VERTICAL, RATE, FRAME, loudness
 
 
-# The gallery is refreshed after the new encodes pass. Include the hero portrait,
-# in particular its independently cropped 9:16 view (frame 604), before publishing.
-GALLERY={474,651,785,961,1298,1430,1440,1471,1477,1490,1522,1754,1759,1760,1764,1769,1771,1903,1945,2129,2387,2759,2995,3121,3150,3285,3399,4064,
-         4099,4186,4266,4364,4455}
+# Include the handoffs between subjects as well as the game and audio cues.
+GALLERY={3,91,234,396,552,707,990,1146,1318,1430,1541,1612,1683,1928,1967,2244,2387,
+         2476,2586,2759,2854,2993,3093,3150,3301,3589,3666,3756,3862,3921,4099,4186,4364,4482}
 
 
 def reference_markers(portrait,strokes=()):
-    positions=sorted({p[0] for p in strokes}|set(studio.LOCKS)|set(studio.CUTS)|GALLERY|
-                     {3,396,1576,2118,2757,2987,4482})
+    positions=sorted({p[0] for p in strokes}|set(studio.LOCKS)|set(studio.CUTS)|GALLERY)
     if not portrait:
         return positions
     cursor=0

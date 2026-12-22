@@ -392,7 +392,7 @@ function S:motion(a,at,dt)
     end
     if a.kind=="Caiman" then
         for i=1,2 do
-            local endPlate=a.bone["Paddle"..i]:LocalToWorld(V(i==1 and -2.83 or 2.83,.422,.657))
+            local endPlate=a.bone["Paddle"..i]:LocalToWorld(a.spec.spar(i==1 and -1 or 1,1))
             self:loop("Fin"..i,endPlate,near and endPlate.y<-.5 and (a.speed>1. or a.strike<.82),"Undertow")
         end
         if near and striking then self:burst("Sounding",a.bone.Lantern.worldPosition,.67) end
@@ -400,7 +400,7 @@ function S:motion(a,at,dt)
     end
     if not near then return end
     if a.kind=="Pursuer" and striking then
-        local jaw=(a.bone.PinnaL:LocalToWorld(V(.088,.376,1.114))+a.bone.PinnaR:LocalToWorld(V(-.088,.376,1.114)))*.5
+        local jaw=(a.bone.PinnaL:LocalToWorld(a.spec.jaw(-1,1))+a.bone.PinnaR:LocalToWorld(a.spec.jaw(1,1)))*.5
         self:burst("Hiss",jaw,.81)
         self:flash(jaw,true,2.24,4.2,.113)
     end

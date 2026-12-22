@@ -1,179 +1,218 @@
--- 叩潮. A sluice tender: two articulated crab claws pry the lock apart.
--- Low centre of gravity, heavy forepaws, an independent rack of cooling gills.
+-- R04 听汐. Scarlet acoustic cups follow the listening head. Each cheek
+-- crank can still tap and retract independently of the other one.
 local K=require "_proc.Kit"
 local M=require "_proc.Machining"
+local S=require "_proc.Shipwright"
 local spec=require("Game.Species").Pursuer
 local V,Q=Vector3,Quaternion
-local fair,sheet,cowl,jack,hub=M.fair,M.sheet,M.cowl,M.jack,M.hub
-local box,pipe,ring,cable=K.box,K.pipe,K.ring,K.cable
-local sin,pi=math.sin,math.pi
-local red=Color(.81,.042,.018)
-local copper=Color(.94,.286,.078)
+local sin,cos,pi=math.sin,math.cos,math.pi
+local pipe,ring,trace=K.pipe,K.ring,S.trace
+local up,f=V.UP,V.FORWARD
 
-local function pincers(b,s)
-    K.joint(b,s<0 and "PinnaL" or "PinnaR")
-    hub(b,V.ZERO,s,.175,.257,true)
-    local function arc(t)
-        return V(s*(.069+.331*sin(pi*t*.94)-.219*t*t),-.073-.21*sin(t*3.79)+.321*t*t,.078+1.036*t)
+local function chassis(b)
+    K.joint(b,"Hull")
+    M.fair(b,"Carbon",V(0,.067,-.026),1.092,.94,2.114,Q(-6,0,0),-.128,.037,.66,32)
+    M.fair(b,"Jet",V(0,.119,.53),1.263,1.087,1.22,nil,-.081,.038)
+    M.fair(b,"Alloy",V(0,.122,-.704),.882,.84,.821,nil,.073,-.059)
+    for i=0,5 do ring(b,"Zest",V(0,.023,-.531+.162*i),.463,.019,32,f,182,176) end
+    for s=-1,1,2 do
+        local axis=V.RIGHT*s
+        M.fair(b,"Nacre",V(.462*s,.154,-.17),.337,.732,.946,Q(-12,0,0),.127,.029,.65,24,S.red)
+        K.box(b,"Strontium",V(.55*s,.474,-.224),.024,.038,.339,.009,Q(-12,0,0))
+        for j=0,4 do
+            K.cable(b,"Hose",{V(.284*s,-.029,-.929),V((.416+.049*j)*s,-.306+.074*j,-.143),
+                V((.501+.044*j)*s,-.235+.051*j,.479),V(.418*s,-.055,.974)},.052,25,8)
+        end
+        local function band(u,v)
+            local a=(-.65+1.724*v)
+            return V(s*(.251+.414*cos(a)+.056*sin(pi*u)),.146+.518*sin(a)+.104*u,-.576+.826*u-.087*v)
+        end
+        S.press(b,"Nacre",band,axis,.017,S.red)
+        S.press(b,"Nacre",function(t,h) return band(t,.42+.174*h)+axis*.02 end,axis,.007)
+        S.press(b,"Nacre",function(u,v)
+            return V(s*(.609-.407*v*v),.529+.148*u+.155*v-.121*(1-u)^2,-.913+1.426*u-.07*v)
+        end,up,.013,S.pine)
     end
-    local function section(u,x,z)
-        local d=(arc(u+.002)-arc(u-.002)):Normalized()
-        local side=V.UP:CrossProduct(d):Normalized()
-        return arc(u)+(side*x+side:CrossProduct(d)*z)*(1.46-1.09*u)
-    end
-    -- The inner jaw, outer enamel and brass seam share the same moving frame.
-    local function blade(w,h,offset,mat,tint)
-        local g=SphereGeometry(1,24,38)
-        g:Deform(function(x,y,z)
-            local point=section(.5+.5*y,x*w+s*offset,z*h)
-            return point.x,point.y,point.z
-        end)
-        g:ComputeVertexNormals()
-        K.add(b,mat,g,V.ZERO,nil,tint)
-    end
-    blade(.141,.194,0,"Nacre",red)
-    blade(.081,.104,-.083,"Zest")
-    blade(.055,.112,.101,"Jet")
-    local function rim(u,angle)
-        local r=2*math.sqrt(u*(1-u))
-        return section(u,s*(.101+.055*r*math.cos(angle)),.112*r*sin(angle))
-    end
-    local line={}
-    for j=0,14 do
-        line[#line+1]=rim(.08+.059*j,.88)
-    end
-    cable(b,"Zest",line,.011,40,8)
+    K.joint(b,"Crest")
+    pipe(b,"Alloy",V(-.311,0,0),V(.311,0,0),.141,24)
+    K.strut(b,"Carbon",V(0,.097,.082),V(0,-.036,-1.255),.414,.183,.072)
     for j=0,2 do
-        local t=.247+j*.086
-        cable(b,"Strontium",{rim(t,-.52),rim(t+.014,-.04),rim(t+.024,.389)},.012,14,8)
+        local p=V(0,.224-.091*j,.126-.481*j)
+        local w=.621-.074*j
+        K.milled(b,"Alloy",p,w,.316,.432,.068,Q(-21,0,0))
+        K.box(b,"Hose",p+V(0,.055,.223),w*.807,.231,.067,.022,Q(-21,0,0))
+        for k=-2,2 do K.box(b,"Zest",p+V(0,.055+.039*k,.268-.013*k),w*.772,.014,.039,.005) end
+        S.press(b,"Nacre",function(t,h)
+            local a=(h-.5)*2.82
+            return p+V(w*.529*sin(a),.224*cos(a)+.139*t-.081,-.196+.461*t)
+        end,up,.013,S.pine)
     end
-    for i=1,4 do
-        local t=.257+.113*i
-        local p=arc(t)
-        local tooth=V(-s*(.197-.024*i),.061,.072)
-        cowl(b,"Chrome",p-V(s*.084,0,0),p+tooth,.102,.121,.62,-.08)
+    K.joint(b,"Tail")
+    M.hub(b,V.ZERO,1,.102,.213)
+    for j=-2,2 do
+        trace(b,j==0 and "Zest" or "Hose",function(t)
+            return V(.083*sin(3.6*t)+j*.031*t,.042*j*t-.21*sin(pi*t)+.031*t,-.861*t+.021*j*t)
+        end,.034,24)
     end
-    jack(b,V(s*.105,.046,.018),arc(.39)+V(0,.114,0),.054)
+    for i=1,3 do
+        local t=i*.162
+        ring(b,"Zest",V(.083*sin(3.6*t),-.21*sin(pi*t)+.031*t,-.861*t),.067,.019,18,V(0,-.758*cos(pi*t),-1):Normalized())
+    end
 end
 
 local function mask(b)
     K.joint(b,"Neck")
-    cowl(b,"Carbon",V(0,0,-.19),V(0,-.081,.561),.562,.477,.14,.09)
+    M.cowl(b,"Carbon",V(0,0,-.172),V(0,.038,.572),.942,.748,.142,.086)
     for s=-1,1,2 do
-        jack(b,V(.213*s,.062,-.014),V(.158*s,-.102,.51),.087)
-        cable(b,"Hose",{V(.19*s,-.067,-.034),V(.286*s,-.229,.246),V(.147*s,-.171,.497)},.049,14,8)
+        for j=0,4 do
+            local h=.168-.095*j
+            K.cable(b,"Carbon",{V(.359*s,h,.011),V((.47+.021*j)*s,h+.065,.107),
+                V(.461*s,h-.053,.475),V(.283*s,h,.705)},.049,22,9)
+        end
+        S.press(b,"Nacre",function(u,v)
+            local a=1.97*v-.41
+            return V(s*(.322+.246*cos(a)+.028*sin(pi*u)),.032+.387*sin(a)-.09*u,.032+.375*u+.084*v)
+        end,V.RIGHT*s,.012,S.pine)
+        M.jack(b,V(.397*s,.258,-.078),V(.29*s,.277,.614),.076)
     end
     K.joint(b,"Skull")
-    fair(b,"Carbon",V(0,.007,.158),.706,.557,.787,Q(9,0,0),.18,-.124)
-    fair(b,"Jet",V(0,.169,.137),.815,.334,.753,Q(17,0,0),.24,.061)
-    fair(b,"Nacre",V(0,.29,.158),.427,.162,.72,Q(22,0,0),.54,.18,.64,24,red)
-    sheet(b,"Zest",V(0,.366,.181),.09,.043,.677,Q(22,0,0),.62,.02)
-    fair(b,"Alloy",V(0,-.196,.348),.574,.193,.634,Q(7,0,0),.31,-.01)
-    fair(b,"Jet",V(0,-.079,.523),.408,.217,.282,Q(13,0,0),.27)
-    -- Paired wedge visors run from the nose to the skull hinges. The crest
-    -- never covers the optical strip, even with both mandibles closed.
+    M.fair(b,"Carbon",V(0,.074,.132),.978,.814,.926,Q(4,0,0),.219,-.071,.786,32)
+    M.fair(b,"Nacre",V(0,.322,.111),.766,.52,.868,Q(16,0,0),.229,-.038,.734,28,S.pine)
+    K.milled(b,"Alloy",V(0,-.016,.599),.548,.342,.416,.085,Q(5,0,0))
+    K.milled(b,"Carbon",V(0,-.217,.518),.472,.176,.461,.061,Q(-4,0,0))
+    S.press(b,"Alloy",function(t,h)
+        local x=2*h-1
+        return V(.281*x,.173+.137*t+.047*sin(pi*t)-.081*x*x,.793-.322*t-.064*x*x)
+    end,up+f,.011)
     for s=-1,1,2 do
-        local q=Q(0,s*27,s*18)
-        local eye=V(.199*s,.041,.5)
-        box(b,"Alloy",eye,.382,.138,.141,.047,q)
-        box(b,"Zest",eye+q*V(0,0,.064),.338,.098,.061,.024,q)
-        box(b,"Carbon",eye+q*V(0,0,.086),.317,.081,.046,.017,q)
-        box(b,"Oculus",eye+q*V(0,0,.114),.273,.036,.025,.01,q)
-        box(b,"Oculus",eye+q*V(-s*.051,0,.12),.041,.067,.021,.008,q)
-        fair(b,"Nacre",V(.304*s,.248,.13),.203,.163,.741,Q(19,-s*14,18*s),.41,-.08,.69,24,copper)
-        cowl(b,"Jet",V(.259*s,.143,.066),V(.504*s,.469,-.46),.183,.266,.574,.067)
-        K.oval(b,"Hose",V(s*.089,-.065,.659),.061,.032,.019,Q(0,s*11,-s*13))
-        for i=1,3 do
-            box(b,"Chrome",V(s*(.047+.054*i),-.228,.647-.012*i),.032,.124,.043,.011,Q(18,s*12,0))
+        local side=V.RIGHT*s
+        local naris=V(.122*s,-.031,.806)
+        K.box(b,"Zest",naris,.183,.198,.03,.011,Q(5,0,0))
+        K.box(b,"Carbon",naris+f*.012,.157,.174,.023,.009,Q(5,0,0))
+        for i=-1,1 do K.box(b,"Alloy",naris+V(0,i*.046,.026),.147,.016,.014,.005,Q(6,0,0)) end
+        local eye=V(.361*s,.137,.469)
+        M.lens(b,eye,.104,Q(-4,s*33,0))
+        for j=0,2 do
+            trace(b,"Carbon",function(t)
+                return V(s*(.437+.042*j+.028*sin(pi*t)),.121-.249*t,.191-.162*t-.056*j)
+            end,.026,12)
         end
+        local function brow(u,v)
+            return V(s*(.145+.391*v-.043*u),.147+.113*v+.198*u+.087*sin(pi*u),
+                .563-.456*u-.124*v*v-.061*u*u)
+        end
+        S.press(b,"Nacre",brow,f+up,.014)
+        S.press(b,"Nacre",function(t,h)
+            return V(s*(.017+.174*h+.083*t),.143+.302*t+.099*sin(pi*t)-.069*h,
+                .608-.521*t-.067*h*h)
+        end,up+f,.012)
+        S.press(b,"Nacre",function(t,h)
+            return V(s*(.371+.13*sin(pi*t)+.059*h),.071-.19*h+.074*t,.477-.419*t-.026*h)
+        end,side,.012)
+        K.joint(b,s<0 and "PinnaL" or "PinnaR")
+        M.hub(b,side*.094,s,.151,.296,true)
+        local function jaw(t) return spec.jaw(s,t) end
+        local elbow=jaw(0)
+        M.jack(b,side*.212,elbow,.057)
+        M.jack(b,V(s*.064,-.08,0),elbow-side*.076-up*.048,.043)
+        M.hub(b,elbow,s,.078,.187)
+        trace(b,"Zest",jaw,.061,28)
+        S.press(b,"Nacre",function(t,h)
+            local a=t*1.917
+            return jaw(t)+side*.049+V(0,.058*cos(a),-.063*sin(a))*(2*h-1)
+        end,side,.009)
+        local tip=jaw(1)
+        ring(b,"Zest",tip,.088,.014,22,V(0,.94,-.341))
+        K.box(b,"Nacre",tip+V(0,.04,-.018),.14,.096,.163,.028,Q(-19,0,0),S.milk)
+        K.joint(b,"Skull")
     end
-    for s=-1,1,2 do pincers(b,s) end
 end
 
-local function chassis(b)
-    K.joint(b,"Hull")
-    fair(b,"Carbon",V(0,-.016,.021),.862,.771,1.968,nil,-.176,.107,.702,28)
-    fair(b,"Jet",V(0,.086,.42),1.129,.902,1.234,Q(-5,0,0),-.118,.129)
-    fair(b,"Alloy",V(0,.016,-.708),.792,.719,.728,nil,.071)
-    for i=0,6 do
-        ring(b,i%2==0 and "Alloy" or "Zest",V(0,-.017,-.601+i*.148),.378,.037,24,V.FORWARD,176,188)
+local function cup(b,s)
+    local p=V(s*.302,.413,.077)
+    M.hub(b,p,s,.117,.21,true)
+    local function cloth(u,v)
+        local x=u*2-1
+        local w=.074+.255*sin(pi*v)-.058*v
+        return p+V(s*(.021+.561*v^1.45+x*w),.022+.748*v-.156*x*sin(pi*v),
+            .055-.14*v+.14*x*x*sin(pi*v)-.096*sin(pi*v)-.018*x+.014*cos(8*pi*u)*sin(pi*v))
     end
-    for s=-1,1,2 do
-        local yoke=Q(-13,6*s,-s*23)
-        fair(b,"Nacre",V(.409*s,.326,.467),.542,.433,1.154,yoke,-.206,.092,.664,24,red)
-        fair(b,"Zest",V(.508*s,.477,.481),.176,.132,1.095,yoke,-.139,.122)
-        for i=0,3 do
-            local p=V((.711-.032*i)*s,.389-.039*i,.746-.163*i)
-            local q=Q(-38,9*s,-s*21)
-            fair(b,"Jet",p,.099,.093,.326,q,.24,.018)
-            fair(b,"Zest",p+q*V(.046*s,0,0),.024,.034,.239,q,.39)
-            K.oval(b,"Strontium",p+q*V(.054*s,0,-.063),.009,.012,.033,q)
-        end
-        cable(b,"Hose",{V(.267*s,.134,-.719),V(.463*s,-.217,-.428),V(.484*s,-.229,.19),V(.489*s,.083,.392)},.068,19,10)
-        jack(b,V(.358*s,.251,-.612),V(.421*s,.205,.184),.071)
-    end
-    K.joint(b,"Crest")
-    pipe(b,"Alloy",V(-.26,0,0),V(.26,0,0),.104,18)
+    S.canvas(b,cloth,0,40,30)
     for j=0,4 do
-        local p=V(0,-.087-.033*j,.248-j*.195)
-        local w=.649-.046*j
-        fair(b,"Jet",p,w,.237,.394,Q(44,0,0),-.229,.087)
-        sheet(b,"Zest",p+V(0,.101,-.076),w*.89,.048,.174,Q(44,0,0),-.263)
-        for s=-1,1,2 do
-            local root=p+V(s*w*.396,0,0)
-            local tip=p+V(s*(.497-.058*j),.595-.068*j,-.421-.064*j)
-            local spine=tip-root
-            local rim=V(s,0,0)
-            M.vane(b,"Jet",root,tip,.134,.183,.79)
-            M.vane(b,"Zest",root+rim*.063,tip+rim*.015,.038,.134,.78)
-            M.vane(b,"Nacre",root+rim*.075,tip+rim*.016,.034,.096,.8)
-            local eye=root+spine*.57+rim*.063
-            pipe(b,"Alloy",eye-rim*.016,eye+rim*.018,.056,16)
-            ring(b,"Zest",eye+rim*.018,.043,.007,18,rim)
-            pipe(b,"Strontium",eye+rim*.018,eye+rim*.024,.022,12)
+        local edge=j==0 or j==4
+        local function rib(t) return cloth(j*.25,t) end
+        trace(b,"Zest",rib,edge and .024 or .007,30)
+        if edge then
+            trace(b,"Nacre",function(t) return rib(t)-f*.018 end,.027,30,S.milk)
+            for i=1,4 do S.stud(b,rib(.202*i)+f*.017,f,.014) end
         end
     end
-    K.joint(b,"Tail")
-    cowl(b,"Carbon",V(0,0,.092),V(0,.073,-.917),.196,.194,.42,.12)
-    for i=0,5 do
-        local p=V(0,.012*i,-.122*i)
-        ring(b,i%2==0 and "Zest" or "Alloy",p,.105-i*.007,.018,16,V.FORWARD)
-    end
-    for s=-1,1,2 do
-        cowl(b,"Jet",V(0,.068,-.711),V(s*.174,.167,-1.191),.136,.186,.54,.092)
-        cowl(b,"Strontium",V(.031*s,.141,-.748),V(.136*s,.211,-1.101),.033,.036,.284,0)
-    end
+    trace(b,"Zest",function(t) return cloth(t,1) end,.022,16)
 end
 
-local function paws(b,l,i)
-    local u,v,s,fore=l.upper,l.lower,l.s,l.fore
-    local side=V(s,0,0)
+-- Centre the winch on the moving leg, rather than enclosing the empty
+-- space all the way back to the service hatch in the chassis bounds.
+local function winch(b,s)
+    local side=V.RIGHT*s
+    local spindle=V(.081*s,-.092,.992):Normalized()
+    local p=V(.443*s,.161,.273)
+    K.strut(b,"Alloy",V.ZERO,p-spindle*.364,.173,.207,.048)
+    S.winchingDrum(b,p,spindle,.273,.548)
+    for j=-1,1,2 do
+        local a=V(s*(.325+.149*j),-.142,.319)
+        M.jack(b,p+spindle*.118,a,.041)
+        S.stud(b,a,spindle,.047)
+        K.strut(b,"Alloy",a,V(0,-.154,.084),.079,.076,.02)
+    end
+    local function hood(u,v)
+        local a=-1.16+2.45*u+.28*v
+        return V(s*(.257+.491*sin(a)+.074*v),.173+.429*cos(a)+.037*sin(pi*v),
+            -.538+.82*v+.11*sin(pi*u)-.288*u*u)
+    end
+    S.press(b,"Nacre",hood,up+side,.017)
+    S.brand(b,function(t,h) return hood(.23+.49*t,.14+.687*h)+up*.017 end,.011)
+end
+
+local function paw(b,l,i)
+    local u,v,s=l.upper,l.lower,l.s
+    local side=V.RIGHT*s
     K.joint(b,"Hip"..i)
-    hub(b,V.ZERO,s,fore and .238 or .183,.312,true)
-    cowl(b,"Carbon",V.ZERO,u,.297,.318,.204,.081)
-    jack(b,V(0,0,fore and -.194 or .229),u,.087)
-    cowl(b,"Jet",side*.154,u*.91+side*.131,fore and .231 or .137,fore and .377 or .251,.278,-.09)
-    cowl(b,"Zest",side*.237+u*.198,side*.214+u*.76,.063,.102,.43,-.04)
+    M.hub(b,V.ZERO,s,.209,.37,true)
+    if l.fore then winch(b,s) end
+    K.strut(b,"Carbon",V.ZERO,u,.217,.221,.054)
+    for j=-1,1,2 do
+        local a=side*(.085*j)
+        M.jack(b,a,u+a,.071)
+        K.cable(b,"Hose",{a,a+u*.5-f*.177,u+a},.048,15,7)
+    end
+    S.press(b,"Nacre",function(t,h)
+        local a=(h-.5)*2.963
+        return u*(t*.79-.12)+V(s*(.168+.095*sin(pi*t))*cos(a),.114*(1.-t),.341*sin(a)*(1.-.46*t))
+    end,side,.014,l.fore and S.pine or S.milk)
     K.joint(b,"Knee"..i)
-    hub(b,V.ZERO,s,fore and .184 or .131,.267)
-    jack(b,V.ZERO,v,.098)
-    pipe(b,"Hose",V(0,0,-.118),v-V(0,0,.06),.062,12,.045)
-    if fore then
-        fair(b,"Nacre",v*.39+V(s*.093,0,.102),.386,.614,.362,Q(19,0,0),.22,.018,.68,20,red)
-        for j=1,3 do
-            sheet(b,"Jet",v*(.22+j*.152)+V(s*.107,0,.231),.303,.071,.138,Q(14,0,0),.16)
+    M.hub(b,V.ZERO,s,.126,.361,true)
+    for j=-1,1,2 do
+        local p=V.RIGHT*j*.081
+        pipe(b,"Chrome",p,v+p,.059,20)
+        for _,t in ipairs({.141,.648,.834}) do
+            local c=p+v*t
+            pipe(b,"Alloy",c-v*.049,c+v*.049,.081,18)
+            ring(b,"Zest",c+v*.03,.078,.012,20,v:Normalized())
         end
-    else
-        cowl(b,"Jet",V(.14*s,0,0),v+side*.107,.117,.196,.328,-.081)
     end
+    M.jack(b,-f*.104,v-f*.089,.052)
     K.joint(b,"Hoof"..i)
-    hub(b,V.ZERO,s,.109,.233)
-    fair(b,"Hose",V(0,-.122,.054),.318,.157,.353,Q(9,0,0))
-    for j=-1,1 do
-        local p=V(.112*j,-.104,.163-.035*math.abs(j))
-        fair(b,"Alloy",p,.129,.153,.247,Q(14,11*j,0),.236)
-        cowl(b,"Chrome",p+V(0,-.011,.067),p+V(.031*j,-.087,.204),.084,.096,.61,.09)
+    M.hub(b,V.ZERO,s,.118,.321)
+    for j=-1,1,2 do
+        local toe=ChamferBoxGeometry(.167,.186,.385,.046)
+        toe:Deform(function(x,y,z) return x*(1.-1.78*y)+j*z*.101,y,z-.436*y end)
+        K.add(b,"Alloy",toe:ComputeVertexNormals(),V(j*.098,-.109,.084))
     end
+    S.press(b,"Nacre",function(t,h)
+        local a=(t-.5)*4.87
+        return V(sin(a)*(.139+.077*h),.132-.184*h+.031*sin(pi*t),cos(a)*(.122+.116*h)+.037*h)
+    end,f+up,.012)
+    ring(b,"Zest",up*.137,.138,.014,28)
 end
 
 return function()
@@ -193,7 +232,25 @@ return function()
     M.joints(b,spec.plates)
     chassis(b)
     mask(b)
-    for i,leg in ipairs(spec.legs) do paws(b,leg,i) end
+    for i,l in ipairs(spec.legs) do paw(b,l,i) end
     M.cells(b,spec.plates)
+    for i,part in ipairs(spec.plates) do
+        local s=i==1 and -1 or 1
+        K.joint(b,"Plate"..i)
+        local inv=part[3]:Inverse()
+        b:Push(inv*(-part[2])-f*(.426*part[4]),inv)
+        local function flank(t,h)
+            local a=-.212+1.873*h
+            return V(s*(.424+.368*cos(a)-.166*t*t),.047+.573*sin(a)-.138*t^3,
+                -.284-.823*t+.082*sin(pi*h))
+        end
+        S.press(b,"Nacre",flank,V.RIGHT*s+up,.014)
+        S.press(b,"Nacre",function(t,h)
+            return flank(.108+.783*t,.49+.428*h)+V(.054*s,.057,.026-.064*t)
+        end,up+V.RIGHT*s,.011)
+        b:Pop()
+    end
+    K.joint(b,"Skull")
+    for s=-1,1,2 do cup(b,s) end
     return M.skin(b,"Pursuer")
 end

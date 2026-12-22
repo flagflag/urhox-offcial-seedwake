@@ -109,9 +109,6 @@ function M:emit(name,point,gain,pitch,delay)
     if handle then self.sounds=self.sounds+1 end
 end
 
-function M:whistle()
-    for i=0,2 do self:emit("signal",nil,.29,.71,.49*i+.33) end
-end
 function M:play(kind,point,id)
     if cues[kind] then self:emit(kind,nil,cues[kind])
     elseif kind=="release" then self:emit("string",point,.84)
@@ -153,8 +150,6 @@ function M:play(kind,point,id)
     elseif kind=="damage" then self:emit("hoof",nil,.62,.57)
     elseif kind=="land" or kind=="jump" or kind=="dismount" then self:emit("wood",point,.423,.89)
     elseif kind=="slide" then self:emit("reed",point,.679,.651)
-    elseif kind=="chapter" and self.g.journey.step==16 then
-        self:whistle()
     end
 end
 function M:check()

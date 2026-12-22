@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<renderpath>
+    <command type="quad" tag="Lens falloff" vs="ScreenSpace/CopyTexture" ps="ScreenSpace/CopyTexture" blend="multiply" output="BloomMultiScaleDown2" disableDepthStencilRT="true" enabled="false">
+        <texture unit="diffuse" name="Textures/OpticalVignette.png" />
+    </command>
+    <!-- Explicitly read the latest viewport after depth of field. Leave bloom and tonemapping to the original combine. -->
+    <command type="quad" tag="Lens falloff" vs="BloomMultiScale" ps="BloomMultiScale" vsdefines="COMBINE" psdefines="COMBINE DISABLE_TONEMAPPINGS VIGNETTE" output="viewport" disableDepthStencilRT="true" enabled="false">
+        <texture unit="diffuse" name="viewport" />
+        <texture unit="normal" name="BloomMultiScaleDown2" />
+        <texture unit="specular" name="Textures/OpticalVignette.png" />
+        <parameter name="BloomHDRMix" value="1.0 0.0" />
+        <parameter name="VignetteIntensity" value="1.0" />
+    </command>
+</renderpath>

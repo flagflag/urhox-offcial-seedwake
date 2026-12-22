@@ -1,14 +1,14 @@
 {
   "$schema": "../schemas/project.schema.json",
   "project_id": "verdant-horizon",
-  "name": "潮下春信",
+  "name": "守灯",
   "author": {
     "id": "fangyu"
   },
   "entry": "main.lua",
   "version": "1.0.1",
   "taptap_publish": {
-    "title": "潮下春信 · Seedwake",
+    "title": "守灯 · KEEP THE LIGHT",
     "description": "UrhoX pure-mesh procedural vertical slice showcasing full deferred rendering, dynamic weather, underwater ruins, and mechanical wildlife.",
     "category": "",
     "screen_orientation": "landscape",

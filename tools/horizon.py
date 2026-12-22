@@ -10,31 +10,36 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = Path(r"C:\Maker\UrhoXEditor-beta.8\UrhoXEditor1\versions\0.9.0-beta.79_20261210.125401.2bc62e583d77")
-SOURCE = Path(r"E:\Maker\UrhoXEditor")
-BUILDER = BIN / "project-tools/project_builder.py"
+# Match the engine repository's local launcher convention. An explicit root is final.
+SOURCE = Path(os.environ.get("URHOX_ENGINE", ROOT.parent.parent / "UrhoXEditor")).expanduser().resolve()
+BIN = SOURCE / "build_agent/bin"
+BUILDER = SOURCE / "tools/project-tools/project_builder.py"
+KIT = SOURCE / "ai-dev-kit"
+TERRAIN = BIN / "WorldTerrainCLI.exe"
 CACHE = ROOT / ".cache/verdant"
 GAME = ROOT.as_posix()
 os.chdir(ROOT)
 os.environ.update(PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
 
-def verify(*, source=False):
-    """Return the selected runtime. Production tools stay on the pinned beta.79 kit."""
-    if source:
-        folder = SOURCE / 'build_agent/bin'
-        for name in ('UrhoXRuntime.exe', 'Urho3D.dll', 'Data/urhox-libs/Rendering/TextureBaker/Graph.lua'):
-            if not (folder / name).is_file():
-                raise SystemExit(f'Missing {folder / name}. Build UrhoXRuntime Release or run Play-beta79.cmd.')
-        # Tool mode mounts the bin subdirectories via -ap. Stale copies can shadow the checkout.
-        for name in ('Data', 'CoreData', 'Res'):
-            expected = (SOURCE if name == 'Res' else SOURCE / 'engine/bin') / name
-            if not expected.is_dir() or (folder / name).resolve() != expected.resolve():
-                raise SystemExit(f'Expected {folder / name} to link to {expected}. Use Play-beta79.cmd for beta.79.')
-    else:
-        folder = BIN
-        manifest = json.loads((BIN / "urhox-editor-build.json").read_text('utf-8-sig'))
-        assert manifest['release_id'] == BIN.name and manifest['commit'] == '2bc62e583d77'
-        assert (BIN / 'UrhoXRuntime.exe').is_file() and (BIN / 'UrhoXEditor.exe').is_file()
+def source_file(path):
+    if not path.is_file() or not path.resolve().is_relative_to(SOURCE):
+        raise SystemExit(f"Missing or external source tool/resource: {path}. Check URHOX_ENGINE.")
+    return path
+
+
+def verify():
+    """All launch and production passes use one checkout and its resource links."""
+    if not __debug__:
+        raise SystemExit("Run without Python optimization to keep project checks enabled.")
+    for name in ("Data", "CoreData", "Res", "Autoload"):
+        expected = (SOURCE if name == "Res" else SOURCE / "engine/bin") / name
+        if not expected.is_dir() or (BIN / name).resolve() != expected.resolve() or not expected.resolve().is_relative_to(SOURCE):
+            raise SystemExit(f"Expected {BIN / name} to link to {expected}. Check URHOX_ENGINE.")
+    for path in (BIN / "UrhoXRuntime.exe", BIN / "Urho3D.dll",
+                 BUILDER.with_name("build_lite_manifest.py"),
+                 BIN / "Data/urhox-libs/Rendering/TextureBaker/Graph.lua",
+                 BUILDER, KIT / "AGENTS.md", KIT / "engine-docs/index.md"):
+        source_file(path)
     assert json.loads((ROOT/'.project/project.json').read_text('utf-8-sig'))["project_id"] == "verdant-horizon"
     engine = json.loads((ROOT/'.project/engine.json').read_text('utf-8-sig'))
     temporal = engine["shadows"]["temporal"]
@@ -42,11 +47,53 @@ def verify(*, source=False):
     assert temporal["enabled"] and temporal["static_cache"] and temporal["max_atlas_bytes"] == 268435456
     assert engine["shadows"]["cluster_local"]["enabled"]
     assert not engine['rendering'].get('voxel') and not engine.get('sdf',{}).get('enabled')
-    return folder / 'UrhoXRuntime.exe'
+    return BIN / 'UrhoXRuntime.exe'
+
+def doctor():
+    import hashlib
+    runtime = verify()
+    print("Project:", ROOT, "\nSource:", SOURCE, "\nAI Dev Kit:", KIT)
+    for path in (runtime, BIN / "Urho3D.dll", source_file(TERRAIN), BUILDER):
+        print(path, "sha256", hashlib.sha256(path.read_bytes()).hexdigest())
+    for name in ("Data", "CoreData", "Res", "Autoload"):
+        print(name, (BIN / name).resolve())
+
 
 def meta():
     verify()
+    print("Builder:", BUILDER, flush=True)
     subprocess.run([sys.executable, '-B', str(BUILDER), '--project', str(ROOT), '--meta-only'], check=True)
+
+def build():
+    """Build the source preview index without switching Runtime to packaged startup."""
+    verify()
+    sys.path.insert(0, str(BUILDER.parent))
+    import build_lite_manifest as lite
+    from project_builder import ProjectBuilder
+    print("Builder:", BUILDER, flush=True)
+    builder = ProjectBuilder(ROOT, meta_only=True)
+    if not builder.build():
+        raise SystemExit("Local asset scan failed")
+    # Reuse the builder's local index. The generic lite scanner also resolves
+    # remote package indexes, which the native source game does not need.
+    config = lite.load_debug_config(ROOT)
+    roots = lite.declared_asset_roots(config.config_dir, ((d, d) for d in config.asset_dirs))
+    entries = []
+    for resource in builder.ctx.uuid_to_resource.values():
+        path = Path(resource.origin_path)
+        stat = path.stat()
+        version = lite.compute_version_tag(stat.st_mtime_ns, stat.st_size)
+        entries.append((resource.fs_path, path, resource.uuid, resource.ext, resource.refs, version))
+    manifest = lite.assemble_preview_manifest(config, ROOT, lite.debug_asset_dirs(ROOT, roots), entries)
+    manifest["sources"] = {}  # This index describes local files only.
+    output = lite.default_manifest_path(ROOT, mode=lite.PREVIEW_MODE)
+    if manifest.get("warnings"):
+        raise SystemExit(f'Preview index warnings: {manifest["warnings"][:3]}')
+    from review import scene
+    print(json.dumps(scene(), indent=2))
+    lite.write_manifest(manifest, output)
+    print("Source preview manifest:", output, len(manifest["files"]), "resources")
+
 
 def tailor():
     verify()
@@ -73,16 +120,23 @@ def check_capture_log(log, report):
         raise CaptureFault('\n'.join(issues[:5]))
 
 
-def run(entry, tag, extra, w=1920, h=1080, interactive=False, limit=0, *, fit_client=False, source=False):
+def run(entry, tag, extra, w=1920, h=1080, interactive=False, limit=0, *, fit_client=False):
     """The OS process handle identifies the same process for the lifetime of the child."""
-    runtime = verify(source=source)
+    runtime = verify()
     CACHE.mkdir(exist_ok=True, parents=True)
     log = CACHE / (tag + ".log")
+    # Tool mode fixes -p to ResCache/Res. Autoloading the entire build or project
+    # would also mount cached downloads, user files and old kit copies.
+    data = SOURCE / "engine/bin"
+    autoload = ";".join(folder.as_posix() for folder in (data, data / "Autoload"))
+    for artifact in (".build/debug/manifest.json", "dist/latest.json", "offline.json"):
+        if (ROOT / artifact).is_file():
+            raise SystemExit(f"{artifact} would override source directories. Move that build output out of this project first.")
     cmd = [str(runtime), entry if entry.startswith(".cache/verdant/") else "scripts/" + entry, "-engine_project="+GAME, "-tapcode_dir="+GAME, "-tool_mode",
-           "-w", "-x", str(w), "-y", str(h), "-ap", runtime.parent.as_posix()+";"+GAME,
-           "-p", "ResCache;Res;CoreData;Data;.;assets;scripts", "-deferred", "-renderertype", "vulkan", "-skip_login",
+           "-w", "-x", str(w), "-y", str(h), "-ap", autoload,
+           "-project_dir="+GAME+"/assets", "-use_local_res=only", "-deferred", "-renderertype", "vulkan", "-skip_login",
            "-vh-root="+GAME, "-vh-log="+(CACHE/(tag+".txt")).as_posix(), "-log", "info", *extra]
-    print("SEEDWAKE |", runtime, entry, w, h, flush=True)
+    print("守灯 |", runtime, entry, w, h, flush=True)
     with log.open('wb') as out:
         p = subprocess.Popen(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
                              creationflags=subprocess.CREATE_NO_WINDOW)
@@ -139,16 +193,19 @@ def run(entry, tag, extra, w=1920, h=1080, interactive=False, limit=0, *, fit_cl
     report=[x for x in lines if re.search(r'VH/|ERROR|Error:|stack traceback|FATAL|exception',x)]
     for s in (report[-32:] or lines[-8:]): print(s[:550])
     receipt=CACHE/(tag+".txt")
-    if receipt.exists() and receipt.stat().st_mtime>start.timestamp()-1:
-        print(receipt.read_text('utf-8')[-1250:])
+    body = ""
+    if receipt.exists() and receipt.stat().st_mtime > start.timestamp()-1:
+        body = receipt.read_text("utf-8")
+        print(body[-1250:])
     if rc: raise SystemExit(rc)
+    check_capture_log(log, body)
     return lines
 
 def survey_probes(tag='prism', raw_only=False):
     folder=CACHE/'probe-raw'
     folder.mkdir(exist_ok=True, parents=True)
     args=['-vh-survey='+folder.as_posix(),'-vh-camera=3','-vh-mode=dusk','-vh-at=3','-vh-atlas',
-          '-vh-clean','-vh-trace','-screenshot='+(CACHE/(tag+'-guard.png')).as_posix(),'-screenshot-frame=99999999']
+          '-vh-clean','-vh-trace']
     start=time.time()
     logs=run('main.lua',tag,args,limit=65)
     body=(CACHE/(tag+'.txt')).read_text('utf-8')
@@ -172,11 +229,15 @@ def requested_record(tag,started):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--size',default='1920x1080')
-    ap.add_argument('--beta79',action='store_true',help='Play or capture with the original beta.79 runtime instead of the local source build')
+    ap.add_argument('--beta79', action='store_true', help=argparse.SUPPRESS)
+    ap.add_argument('--kit', nargs='?', const='AGENTS.md', help='Read a file from the source AI Dev Kit')
+    ap.add_argument('--doctor', action='store_true', help='Verify and print local source tools and resource paths')
+    ap.add_argument('--check-assets', action='store_true', help='Validate scene and assets independently of archived movies')
     ap.add_argument('--check',action='store_true',help='Check the baked scene, local assets and recorded movies without launching the game')
     ap.add_argument('--bake',action='store_true')
     ap.add_argument('--tailor',action='store_true',help="Fit the local H3.5 scan in Blender and regenerate maps, skin streams and UANI clips")
     ap.add_argument('--meta',action='store_true')
+    ap.add_argument('--build', action='store_true', help='Build a source preview index and check scene references')
     ap.add_argument('--record-pv',action='store_true',help='Shoot and verify the 4K, 1080p and portrait editions')
     ap.add_argument('--keep-rushes',action='store_true',help='Retain this take for detailed editorial review')
     ap.add_argument('--resume-pv',default='',help='Finish an existing verified take, e.g. VH_1234abcdef56')
@@ -190,6 +251,21 @@ def main():
     ap.add_argument('--tag',default='')
     ap.add_argument('--limit',type=int,default=0)
     ops,other=ap.parse_known_args()
+    if ops.beta79:
+        print('The beta79 switch is retired. Using the source build only.', file=sys.stderr)
+    if ops.kit is not None:
+        path = (KIT / ops.kit).resolve()
+        if not path.is_relative_to(KIT.resolve()) or path.suffix.lower() != ".md":
+            ap.error("--kit requires a Markdown path within the source AI Dev Kit")
+        print(source_file(path).read_text("utf-8-sig"))
+        return
+    if ops.doctor:
+        doctor()
+        return
+    if ops.check_assets:
+        from review import scene
+        print(json.dumps(scene(), indent=2))
+        return
     if ops.check:
         from review import run as check_release
         check_release()
@@ -198,6 +274,7 @@ def main():
         from pipeline import record
         record(ops.keep_rushes,ops.resume_pv)
         return
+    if ops.build: build(); return
     if ops.meta: meta(); return
     if ops.survey_probes:
         tag=ops.tag or 'prism'
@@ -238,16 +315,12 @@ def main():
         folder.mkdir(parents=True,exist_ok=True)
         shot=folder/(ops.shot+'.png')
         flags+=['-screenshot='+shot.as_posix(),'-screenshot-frame='+str(ops.frame),'-vh-clean']
-    elif ops.beta79 and '-vh-meter' not in other and any(arg.startswith('-vh-route=') for arg in other):
-        # Only beta.79 needs the native capture window. The source build treats an
-        # unfulfilled frame request as an error; route proofs capture their own frames.
-        flags+=['-screenshot='+(CACHE/(tag+'-guard.png')).as_posix(),'-screenshot-frame=99999999']
     started=time.time()
     # Runtime tokenizes commas even inside a single argv value. Keep all camera axes intact.
     other=[token.replace(',', '_') if token.startswith(('-vh-eye=', '-vh-aim=')) else token for token in other]
     lines=run('main.lua',tag,flags+other,width,height,
               not ops.shot and ('-vh-meter' in other or not any(arg.startswith('-vh-route=') for arg in other)),
-              ops.limit or (150 if ops.shot else 0),source=not ops.beta79)
+              ops.limit or (150 if ops.shot else 0))
     if not ops.shot and requested_record(tag,started):
         from pipeline import record
         record(ops.keep_rushes)

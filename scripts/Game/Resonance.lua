@@ -3,15 +3,14 @@
 local V,Q=Vector3,Quaternion
 local min,max,abs,sin=math.min,math.max,math.abs,math.sin
 local letters={
-    {"01    /    潮下观测站","春分，第一封信","涅里斯，西边的雾浓了。","你父亲的船每次进港，","都会隔着雾鸣三声短笛。"},
-    {"02    /    深水观测站","大潮，最后一班岗","海水已经漫过灯室。","我把灯芯封在旧航图前，","退潮后，从暗河送进山里。"},
-    {"03    /    泵站值班簿","守灯人交接","镇渊的三盏灯亮起时，","你就接过了我的班。","听见短笛，记得回灯。"}
+    {"01    /    西观测站","春分，窗边的小凳子","小时候，你踩着凳子等船。","你爸说，隔着一整个海湾，","他也认得你窗边那盏灯。"},
+    {"02    /    东观测站","大潮，最后一班岗","小满，灯是我亲手熄的。","桥塌了。顺着旧灯进港，","你爸的船会撞上桥墩。"},
+    {"03    /    泵站值班簿","守灯人交接","航图上那道弯，是新航道。","把灯芯送上山，替我值夜。","窗边的凳子，我给你留着。"}
 }
 -- The sixth ribbon in Habitat.silversides, stretched along its long axis.
 local bank=V(-14,-5.15,32)
 local across=V(math.cos(.58),0,math.sin(.58))
 local fans={V(-34.81,-17.94,19.19),V(-26.59,-16.18,23.12),V(-17.44,-15.76,22.03)}
-local pitch={.81,1.0125,1.215}
 local function ease(v)
     local u=min(1.,max(0.,v))
     return u*u*(3.-2.*u)
@@ -30,8 +29,8 @@ end
 ---@field pause number
 ---@field lift number
 ---@field passage string
----@field notes boolean[]
----@field tune integer[]
+---@field visited boolean[]
+---@field corals integer[]
 ---@field sparks Node[]
 ---@field paths Node[][]
 ---@field chime number
@@ -79,7 +78,7 @@ end
 function D:clear()
     self:release()
     self.selected,self.first,self.lit,self.rib=1,0,0,0
-    self.passage,self.notes,self.tune="",{},{}
+    self.passage,self.visited,self.corals="",{},{}
     for _,spark in ipairs(self.sparks) do spark.enabled=false end
     for _,row in pairs(self.paths) do
         for _,spark in ipairs(row) do spark.enabled=false end
@@ -187,9 +186,6 @@ function D:deliver(g,i)
     self.buoy[i]:GetComponent("StaticModel").enabled=false
     self.lamps[i].color=Color(.103,.873,1.)
     g:effect("remember",self.buoy[i].worldPosition,V.UP,i)
-    if g.sound then
-        if i==1 then g.sound:whistle() else g.sound:emit("sounding",nil,.42,1.19) end
-    end
     g.report(string.format("VH/CURRENT delivered=%d first=%d passage=%s",i,self.first,self.passage))
     return i
 end
@@ -247,44 +243,44 @@ end
 function D:crossing(g,q)
     local upper=q.y> -9.1
     if self.passage=="" and abs(q.x+27)<4.8 then
-        self.passage=upper and "鳐翼纹" or "潮泡纹"
+        self.passage=upper and "灯鳐印" or "气泡印"
         g.report("VH/PASSAGE "..self.passage)
     end
     if upper then return 1.52 end
     for i,at in ipairs(fans) do
         if abs(q.x-at.x)<2.47 and abs(q.z-at.z)<8.2 then
-            if not self.notes[i] then
-                self.notes[i]=true
+            if not self.visited[i] then
+                self.visited[i]=true
                 self.chime=.9
-                local k=#self.tune+1
-                self.tune[k]=i
+                local k=#self.corals+1
+                self.corals[k]=i
                 self.sparks[k]=self.sparks[k] or g.network:spark()
                 self.sparks[k]:SetWorldTransform(at,Q.IDENTITY,.15)
                 self.sparks[k].enabled=true
                 g.fx:burst("Sounding",at,1.17)
                 g.fx:flash(at,false,7.,17.,1.47)
-                if g.sound then g.sound:emit("sounding",nil,.43,pitch[i]) end
-                g.report("VH/REEF note="..i)
+                g.report("VH/REEF light="..i)
             end
         end
     end
     return 1.
 end
 
--- Each distinct coral contributes one voice. An incomplete phrase can still
--- answer all three flashes, with the usual bell filling the missing beats.
----@param g ArkSession
-function D:play(g,reply)
-    for k=1,reply and 3 or #self.tune do
-        local note=self.tune[k]
-        if g.sound then
-            local delay=reply and .68*(k-1) or .24*k
-            if note then g.sound:emit("sounding",nil,.52,pitch[note],delay)
-            else g.sound:emit("spring",nil,.44,.8+.13*k,delay) end
+-- Release the lights from the lens in the order they were collected. The
+-- shallow route still lights the channel, without the optional coral trail.
+---@param origin Vector3
+function D:releaseLights(origin,t)
+    for k,i in ipairs(self.corals) do
+        local u=(t-.68*(k-1))/1.42
+        local spark=self.sparks[k]
+        spark.enabled=u>0 and u<1
+        if spark.enabled then
+            local a=i*2.094+u*3.65
+            local r=.62+2.7*u
+            local at=origin+V(r*math.cos(a),1.14+4.1*u,r*sin(a))
+            spark:SetWorldTransform(at,Q(0,math.deg(a),0),.39*sin(math.pi*u))
         end
-        if not reply then self.sparks[k].enabled=false end
     end
-    g.report("VH/MELODY "..(reply and "reply=" or "lens=")..table.concat(self.tune,","))
 end
 
 ---@param g ArkSession
@@ -293,10 +289,10 @@ function D:carry(g,q,dt)
     self.chime=max(0.,self.chime-dt)
     local lens=g.journey.seed.worldPosition
     local approach=ease((9.-(lens-q).length)/5.4)
-    for k,i in ipairs(self.tune) do
+    for k,i in ipairs(self.corals) do
         local a=g.age*2.2+k*2.094
         local at=q+V(1.03*math.cos(a),.36+.31*sin(a*1.5),sin(a))
-        if k==#self.tune and self.chime>0 then at=at:Lerp(fans[i],ease(self.chime/.9)) end
+        if k==#self.corals and self.chime>0 then at=at:Lerp(fans[i],ease(self.chime/.9)) end
         local orbit=lens+V(.95*math.cos(a),.95*sin(a),-.23)
         self.sparks[k]:SetWorldTransform(at:Lerp(orbit,approach),Q(57*sin(a),0,32),.19+.06*sin(a))
     end
@@ -338,14 +334,14 @@ function D:swim(g,c,dt)
     local q=p.root.position
     local stroke=c.x~=0 or c.z~=0
     local still=not stroke and not c.up and not c.boost
-    if n>=7 and n<=9 and #self.tune>0 then self:carry(g,q,dt) end
+    if n>=7 and n<=9 and #self.corals>0 then self:carry(g,q,dt) end
     if n==7 then
         if self.first~=0 and q.x> -38 and q.x< -14.8 and q.z>12 and q.z<34 and q.y< -3. then
             p.tow=self:crossing(g,q)
             self.fast=p.tow>1.
         end
-        if self.first~=0 and g.journey.line<=0 and #self.tune==3 and self.chime>.8 then
-            g.journey.subtitle,g.journey.line="这三声，能带回灯塔吗？",3.
+        if self.first~=0 and g.journey.line<=0 and #self.corals==3 and self.chime>.8 then
+            g.journey.subtitle,g.journey.line="珊瑚的光跟过来了。把它带回灯塔吧。",3.
         end
         return self:listen(g,q,still,stroke,dt)
     elseif n==10 then

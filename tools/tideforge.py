@@ -76,7 +76,7 @@ def main():
         sheets = ('TideBronze', 'TideSteel', 'TideEnamel')
 
     start = time.time()
-    lines = horizon.run('_proc/Tideforge.lua', tag, flags, 640, 480, limit=150, source=True)
+    lines = horizon.run('_proc/Tideforge.lua', tag, flags, 640, 480, limit=150)
     receipt = horizon.CACHE / f'{tag}.txt'
     if (receipt.stat().st_mtime < start - 1 or 'VH/TIDEFORGE_OK' not in receipt.read_text('utf8')
             or any('ERROR:' in line or 'stack traceback:' in line for line in lines)):

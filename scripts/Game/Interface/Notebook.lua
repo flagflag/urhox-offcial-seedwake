@@ -7,23 +7,23 @@ local cos,sin,pi=math.cos,math.sin,math.pi
 local species={"Spring Orchid","Windseeker","Tidal Lantern","Coral Star","Ember Lotus"}
 local pigments={{252,173,167},{255,205,128},{152,215,237},{206,183,240},{255,164,127}}
 local places={
-    {"暮色岬  /  南坡","转身朝南，沿花径回到坡顶。","小径旁有一朵合拢的粉色花苞。"},
-    {"暮色岬  /  西脊","沿着花径西南侧的山脊走。","夕阳下，灌木间透出温暖的金光。"},
-    {"沉海方舟  /  潮下","穿过西侧观测站后的两根桥桩，","沿海带林向西，留意水下的青光。"},
-    {"沉海方舟  /  展厅外","带上灯芯，绕过巨屏向东游。","在展厅外墙的暗影里寻找紫光。"},
-    {"黑曜炼铸厂  /  西炉","等三道阀泄压，向西侧炉口走。","最后一朵红花生长在余烬中。"}
+    {"望船岬  /  南坡","转身朝南，沿花径回到坡顶。","小径旁有一朵合拢的粉色花苞。"},
+    {"望船岬  /  西脊","沿着花径西南侧的山脊走。","夕阳下，灌木间透出温暖的金光。"},
+    {"海底旧站  /  水下","穿过西侧观测站后的两根桥桩，","沿海带林向西，留意水下的青光。"},
+    {"海底旧站  /  展厅外","带上灯芯，绕过巨屏向东游。","在展厅外墙的暗影里寻找紫光。"},
+    {"山腹铸厂  /  西炉","等三道阀泄压，向西侧炉口走。","最后一朵红花生长在余烬中。"}
 }
 ---@type string[][]
 local hints={
-    {"潮下观测站","游到西边金色铜壳旁的蜜栗豚身边。","松开方向键，等它们吐出气泡。"},
-    {"深水观测站","横游穿过东边铜壳前的银鱼群。","游到哪，鳐灯就照到哪。"},
+    {"西观测站","游到西边金色铜壳旁的泡泡鱼身边。","松开方向键，等它们吐出气泡。"},
+    {"东观测站","横游穿过东边铜壳前的银鱼群。","游到哪，鳐灯就照到哪。"},
     {"泵站值班簿","开主阀后退到圈外。西舷停一拍，","东舷踩三盏灯。最后去主轴嵌灯。"}
 }
 local controls={
     {"W A S D","移动，鼠标转向"},{"V","按住慢走"},{"C","蹲下或起身"},{"Shift","按住冲刺，跑动中点按滑铲"},
     {"空格","跳跃，水中按住上浮"},{"Shift","水中按住下潜"},
-    {"E","靠近金色路标，按提示互动"},{"F","用潮音唤醒陆地野花"},{"Q","追踪花谱或返回主线"},
-    {"右键","按住观察机巧，完成写生"},{"松手","借泡、借力或在出口上浮"},{"R","返回最近的同步点"}
+    {"E","靠近金色路标，按提示互动"},{"F","用探灯唤醒陆地野花"},{"Q","追踪野花或返回主线"},
+    {"右键","按住观察机械兽，完成写生"},{"松手","借泡、借力或在出口上浮"},{"R","返回最近的落脚点"}
 }
 local function instructions(v,g)
     P.title(v,22,161,"操作指南",54,P.foam,P.left,5)
@@ -41,7 +41,7 @@ local function instructions(v,g)
     local tip=first==0 and "先在哪边收到信，就先去哪边。" or first==1 and "这次先去西舷，再去东舷。" or "这次先去东舷，再去西舷。"
     P.fade(v,26,597,702,1,P.gold,143,0)
     P.envelope(v,39,636,25,P.gold,false)
-    P.label(v,74,636,"潮下的信会自动收好。开主阀后，退到圈外。"..tip,18,P.paper)
+    P.label(v,74,636,"海底的信会自动收好。开主阀后，退到圈外。"..tip,18,P.paper)
     P.label(v,74,669,"西舷站稳一拍，东舷走过三盏灯。",18,P.gold)
 end
 
@@ -207,7 +207,7 @@ function M.open(s,panel)
             if tab==1 then
                 note=saved and "花粉已收入手记" or
                     g.player.riding and g.flowers:available(i,g.journey.step) and "下鞍后可追踪" or "当前区域无法追踪"
-            else note=saved and "已收入远征手记" or i==3 and "在主轴下方按 E 装入灯芯" or "无需按键，信会自动收好" end
+            else note=saved and "已收入守灯手记" or i==3 and "在主轴下方按 E 装入灯芯" or "无需按键，信会自动收好" end
             local y=tab==1 and 494 or 510
             if tab==2 and saved and i==3-g.dial.first and g.dial.passage~="" then
                 watermark(v,g.dial.passage,x+18,y,39,ink)
@@ -220,7 +220,7 @@ function M.open(s,panel)
     for i=1,3 do
         C.key(panel,"index-"..i,273+(i-1)*211,4,184,72,"section",function()
             if i==3 then return "操作指南" end
-            return i==1 and ("野外花谱    "..g.flowers.count.." / 5") or ("潮下来信    "..letters().." / 3")
+            return i==1 and ("野花册    "..g.flowers.count.." / 5") or ("海底来信    "..letters().." / 3")
         end,function() if tab~=i then flip(i) end end,function() return tab==i end)
     end
     for i=1,5 do

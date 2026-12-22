@@ -180,7 +180,8 @@ function T:read(g,dt)
     local m=self.story
     -- First reading of the captions, inspection of landmarks and sketching.
     -- "express" uses continuous input and the shortest solution as a separate regression.
-    local wait=m and ({6,4.4,4.15,3.8,7,5,3,4.5,11,4.3,2.3,4,4.3,4.2,0,7})[n] or .23
+    local wait=m and ({7,4.4,4.15,3.8,7,5,3,4.5,11,4.3,2.3,4,4.3,4.2,0,7})[n] or .23
+    if n==1 and self.cap~="" and not self.revisit then wait=7. end
     local board=g.dial
     if p.riding and p.speed>12.4 then self.gallop=true end
     if p.slid then self.strike=true end
@@ -189,8 +190,13 @@ function T:read(g,dt)
         local deer=g.herd[1].node.worldPosition
         local gap=(deer-q).length
         if n==1 then
+            if t>1.9 then self:proof(81) end
+            if t>5.4 then self:proof(82) end
             if t>wait then steer(g,c,V(-32.4,0,-233),dt,5) end
-            if g.pressure.wind>.42 then self:proof(1) end
+            if g.pressure.wind>.42 then
+                assert(not g.homeward.filming and (g.orbit.camera.node.position-q).length<10.)
+                self:proof(1)
+            end
         elseif n==2 then
             assert(g.pressure.wind==1 and not p.crouched and not g.boarded)
             steer(g,c,deer,dt,4.6)
@@ -209,8 +215,12 @@ function T:read(g,dt)
         steer(g,c,V(x,0,z),dt,5.1)
         if t<wait then c.z=0. mouse(g,c,29.1*sin(t*.88),4.2-11.3*sin(t*.82),dt) end
         c.boost=not self.revisit and t>=wait and (not m or q.z> -163 or q.z< -204)
+        if q.z> -124 then self:proof(83) end
+        if q.z> -113 then self:proof(84) end
+        if q.z> -77 then self:proof(85) end
         if q.z> -107 then self:proof(n) end
     elseif n==5 then
+        assert(g.homeward.count==(self.revisit and 1 or 3))
         if p.riding then
             mouse(g,c,0.,3.,dt)
             if j.gust>.48 then
@@ -287,8 +297,8 @@ function T:read(g,dt)
         end
     elseif n==8 then
         assert(board.lit==3 and board.received[1] and board.received[2])
-        assert(board.passage==(self.revisit and "鳐翼纹" or "潮泡纹"))
-        assert(table.concat(board.tune)==(self.revisit and "" or "123"))
+        assert(board.passage==(self.revisit and "灯鳐印" or "气泡印"))
+        assert(table.concat(board.corals)==(self.revisit and "" or "123"))
         if t>.39 then self:proof(71) end
         if t>wait then
             if q.z<38.3 then dive(g,c,V(-26,-9.56,38.9),dt)
@@ -431,15 +441,32 @@ function T:read(g,dt)
         if t>9.77 then self:proof(n) end
     elseif n==16 and t>wait+.4 then
         assert(self.uses==5 and self.floated and (m or not j.reply))
+        local h=g.homeward
+        if t>2.5 then self:proof(n) end
+        if t>10.2 then self:proof(86) end
+        if t>12.4 then self:proof(87) end
+        if t>15.1 then self:proof(88) end
+        if t>10. and t<17. then
+            assert(h.filming and h.count==3 and h.boats[2].enabled and h.boats[3].enabled)
+            assert((g.orbit.camera.node.position-h.boats[1].position).length<48.)
+        end
+        if t<18. then return c end
+        assert(not h.filming and h.called and h.boats[1].position.x<20.)
+        assert((g.orbit.camera.node.position-q).length<10.)
         if m then
             if not j.reply then c.use=true return c end
-            if t-j.reply<2.35 then
+            if t-j.reply<4.8 then
+                if t-j.reply>1.55 and t-j.reply<1.81 then
+                    for k,spark in ipairs(board.sparks) do assert(spark.enabled==(k>1)) end
+                elseif t-j.reply>2.86 then
+                    for _,spark in ipairs(board.sparks) do assert(not spark.enabled) end
+                end
                 if g.network.corona.brightness>240 then self:proof(116) end
                 return c
             end
         end
+        self:proof(89)
         if self.leaf==0 then self.report("VH/CONTROLS main="..self.uses.." autoLift=true") end
-        self:proof(n)
         if self.cap~="" and self.story and self.leaf<11 then
             -- The trace branch reopens all recovered entries at the final anchor
             -- with ordinary key edges. Do not charge photo review to timed runs.
