@@ -1,0 +1,5 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/Petal.shader" />
+    <surfacetexture name="pigment" texture="Textures/Petal/Iris.png" type="Texture2D" />
+    <parameter name="iris" value="1.0" />
+</material>

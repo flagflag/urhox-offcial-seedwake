@@ -29,8 +29,8 @@ def ensure_cache_ignored(project):
 def main():
     """Prepare Git ignores and install required dependencies using the running interpreter."""
     project = Path(__file__).absolute().parent.parent
-    from horizon import BUILDER, source_file
-    installer = source_file(BUILDER.with_name("package_installer.py"))
+    from horizon import BUILDER, tool_file
+    installer = tool_file(BUILDER.with_name("package_installer.py"))
     try:
         ensure_cache_ignored(project)
         subprocess.run(

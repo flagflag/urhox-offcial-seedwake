@@ -11,6 +11,7 @@ import horizon
 ANISOTROPIC = {
     'Neris.pigment', 'Neris.relief', 'Neris.finish_map',
     'Yulan.pigment', 'Yulan.detail_tex',
+    'Petal.pigment', 'Petal.detail_tex', 'PetalSilk.pigment', 'PetalSilk.detail_tex',
     'Slipway.lime', 'Slipway.relief',
     'Tideplate.copper', 'Tideplate.relief', 'Tideplate.lime', 'Tideplate.dial',
     'TideGuide.paint', 'TideGuide.wear', 'TideGuide.relief',

@@ -1,5 +1,5 @@
--- The outfit is a bake-time choice. Set to "Neris" and run tools/neris.py outfit to restore H3.5.
-local outfit="Yulan"
+-- Choose Petal, Yulan or Neris at bake time, then run tools/neris.py outfit.
+local outfit="Petal"
 -- Native ToModel supplies the bind skeleton. Every render stream is replaced by the actual weighted mesh.
 local K=require "_proc.Kit"
 local V=Vector3
@@ -10,7 +10,7 @@ local function import(key)
     assert(f:ReadFileID()=="VH52","Missing or invalid "..key.." skin stream")
     local bones,boxes={},{}
     local count=f:ReadUInt()
-    assert(count==(key=="YulanVeil" and 0 or 119),"Unexpected rig: "..key)
+    assert(count==(key==outfit and 119 or 0),"Unexpected rig: "..key)
     for i=1,count do
         local name,id=f:ReadString(),f:ReadInt()
         local delta=f:ReadVector3()
@@ -66,7 +66,7 @@ local function garment(key,materials,rebuild)
         assert(table.concat(keys,";")==table.concat(materials,";"),"Stale slots: "..key)
     end
     local saved=assert(cache:GetResource("Model","Models/"..key..".mdl"))
-    local rig=key~="YulanVeil" and saved.skeleton or nil
+    local rig=key==outfit and saved.skeleton or nil
     assert((not rig or rig.numBones==119) and saved.numGeometries==#materials)
     return {skeleton=rig,models={{model=saved,materials=materials,castShadows=rig~=nil}}}
 end
@@ -128,21 +128,23 @@ local function shield(sim,bone,dy,dz,r)
 end
 
 ---@param scene Scene
----@param rebuild boolean|nil Regenerate the local Yulan models from the fitted GLB streams.
+---@param rebuild boolean|nil Regenerate the models from fitted GLB streams.
 return function(scene,rebuild)
     local actor=scene:CreateChild("Trailblazer")
     actor.position=V(-25,25.035,-264)
-    local yulan=outfit=="Yulan"
-    local slots=yulan and {"YulanSkin","YulanIris","YulanSail","YulanLining","YulanCrown","YulanNeck","YulanSilk","YulanTrim"}
-        or {"NerisSkin","NerisHair","NerisWeave","NerisGlaze","NerisHide","NerisFocus"}
-    local hero=K.attach(actor,garment(outfit,slots,rebuild or not yulan),"Neris")
+    local slots={
+        Petal={"PetalSkin","PetalIris","PetalSuit","PetalGear","PetalBraid","PetalTrim","PetalSilk","PetalLash"},
+        Yulan={"YulanSkin","YulanIris","YulanSail","YulanLining","YulanCrown","YulanNeck","YulanSilk","YulanTrim"},
+        Neris={"NerisSkin","NerisHair","NerisWeave","NerisGlaze","NerisHide","NerisFocus"},
+    }
+    local hero=K.attach(actor,garment(outfit,slots[outfit],rebuild or outfit=="Neris"),"Neris")
     local mesh=hero:GetComponent("AnimatedModel")
     mesh.viewMask=1
     mesh.updateInvisible=true
     mesh.animationLodBias=0
     local head=assert(hero:GetChild("Head",true))
-    if yulan then
-        local silk=garment("YulanVeil",{"Filament"},rebuild)
+    if outfit~="Neris" then
+        local silk=garment(outfit.."Veil",{"Filament"},rebuild)
         local fringe=K.attach(head,silk,"Filament",V(0,-1.466,-.049)):GetComponent("StaticModel")
         fringe.viewMask,fringe.drawDistance=1,9
         -- The high braid falls behind the nape, clear of the scarf and shoulder shell.
@@ -150,6 +152,10 @@ return function(scene,rebuild)
         shield(braids,"Head",.114,-.053,.102)
         shield(braids,"Neck",.014,-.04,.117)
         shield(braids,"Chest",.023,-.024,.132)
+        if outfit=="Petal" then
+            spine(braids,"Chest",-.087,-.025,.22,.125,.123)
+            shield(braids,"Pelvis",.04,-.026,.18)
+        end
     else
         require("_proc.Flyaways")(head)
         local braids=settle(hero,{"PlaitL0","PlaitR0"},.381,.535,.0105,15,.94)

@@ -12,7 +12,9 @@
 
 实机画面：[双帆开闸](docs/captures/M6/VoyageGate.png) · [西站借泡](docs/captures/M6/VoyageWest.png) · [东站借光](docs/captures/M6/VoyageEast.png) · [侧廊借力](docs/captures/M7/TideRelay.jpg) · [暗河出口](docs/captures/M6/VoyageRise.png) · [东舷踏灯](docs/captures/M7/TideStep.jpg) · [闪灯回应](docs/captures/M6/VoyageReply.png)
 
-**Windows 源码版**　准备支持 Vulkan 的显卡、Python 3.12 与已编译的 UrhoXEditor 源码树。仓库包含游戏脚本、场景和烘焙资源，无需重新烘焙。默认从工程根目录的 `../../UrhoXEditor` 读取工具。其他目录布局可设置 `URHOX_ENGINE` 指向源码根目录，详见 [本地开发指引](LOCAL-DEV.md)。
+**[小满与机器兽的当前版本、材质和实拍](docs/characters.md)**　运行 `python -B tools/neris.py roster` 可只读查询主场景用到的模型、材质顺序和版本。
+
+**Windows 源码版**　准备 Vulkan 显卡、Python 3.12 和独立引擎的 Windows Release。默认使用 `D:\urhox-engine`，其他位置见[本地开发指引](LOCAL-DEV.md)。仓库包含游戏脚本、场景和烘焙资源，无需重新烘焙。
 
 双击 [Play.cmd](Play.cmd) 或 [启动源码版.cmd](启动源码版.cmd) 即可进入游戏。首次着色器编译需要一点时间，等「白穗测风」出现。旧快捷方式 `Play-beta79.cmd` 和参数 `--beta79` 会提示已切换，始终运行同一源码版。缺少配套工具时直接报出路径。
 
@@ -126,9 +128,9 @@ Tab 打开检视台后，可以拖动时间、预览天气、对照渲染通道�
 
 ## 程序化制作入口
 
-游玩和录制使用已烘焙的 [Yulan.mdl](assets/Models/Yulan.mdl)。头脸、眉睫、雀斑和琥珀眼来自原版 V6，使用原配的[皮肤](assets/Materials/YulanSkin.xml)和[眼睛](assets/Materials/YulanIris.xml)材质贴图。衣装、发辫和玉兰簪保留 V7。只有重新制作模型时才需要本地的 V6 和 V7 高模原件。
+小满当前穿 **雾灯 B-Petal 整装**。主场景与角色预制体共用 119 骨、8 个身体材质槽和独立近景发丝。角色槽位、材质版本、四只机器兽和泡泡鱼的清单见[角色与材质核验](docs/characters.md)。
 
-要换回整套 [Neris.mdl](assets/Models/Neris.mdl)，将 [Diver.lua](scripts/_proc/Diver.lua) 的 `outfit` 设为 `"Neris"`，在已有 `Neris.skin` 缓存的情况下运行 `python -B tools/neris.py outfit`。这一步只替换场景里的主角并同步预制体。
+要换回整套 [Yulan.mdl](assets/Models/Yulan.mdl) 或 [Neris.mdl](assets/Models/Neris.mdl)，将 [Diver.lua](scripts/_proc/Diver.lua) 的 `outfit` 设为对应名称，在已有 `.skin` 缓存的情况下运行 `python -B tools/neris.py outfit`。这一步只替换场景里的主角并同步预制体。
 
 下列操作会重建对应的项目文件，仅在修改制作源时执行。所有命令均从根目录运行，脚本位于 [scripts/_proc](scripts/_proc)。角色重绑需要 Pillow、Numba、Blender 5.2 和未随仓库分发的 `.cache/tripo/Neris_Tripo_H35.glb` 原件。首次 `--bake` 如果没有 `Neris.skin` 缓存，也会触发重绑并检查原件的 SHA-256。
 
@@ -139,7 +141,7 @@ Tab 打开检视台后，可以拖动时间、预览天气、对照渲染通道�
 | 断桥与机械兽的金属、釉面 | 修改 [Tideforge.lua](scripts/_proc/Tideforge.lua) 后运行 `python -B tools/tideforge.py`，用源码版 TextureBaker Graph 和 Pillow 写入 [九张贴图](assets/Textures/Tideforge)，并用同仓构建器补齐元数据。机械兽按自身 UV 读取釉面和铜材，磨损会随关节运动。无需重烘场景，游戏直接读取成图 |
 | 榕树、棕榈和林下蕉叶 | `python -B tools/tideforge.py --bark` 用源码版生成树皮与地衣。`python -B scripts/_proc/Foliage.py` 用 NumPy、SciPy 和 Pillow 生成叶色、法线、透光和粗糙度贴图。两步可独立执行，重启游戏即可。只有修改 [树形](scripts/_proc/Woodland.lua) 时才需要按下方场景流程重建模型和林地边界 |
 | 星空、体积云、粒子、展厅影像 | 分别运行 `scripts/_proc/` 中的 `SkyNoise.py`、`Westerly.py`、`Squall.py`、`Transmission.py` |
-| 人物与动作 | `.\Play.cmd --tailor --bake` 从 H3.5 原件生成分区 PBR、119 根骨骼和 18 段动作，再按 `outfit` 重建场景。选择 `Yulan` 时复用已烘焙的玉兰模型，重新适配 V6 和 V7 原件的步骤见 [yulan.py](tools/yulan.py) |
+| 人物与动作 | `.\Play.cmd --tailor --bake` 从 H3.5 原件生成分区 PBR、119 根骨骼和 18 段动作，再按 `outfit` 重建场景。默认复用雾灯整装，重做见 [petal.py](tools/petal.py)。玉兰旧版制作见 [yulan.py](tools/yulan.py) |
 | 场景与通用模型 | `.\Play.cmd --bake` 运行 `Bake.lua`，写入 `assets/Scenes/Main.xml`、模型和关联元数据 |
 | 红帆、船队与雾钟 | 场景烘焙时由 [Packet.lua](scripts/_proc/Packet.lua) 生成船体、帆具、吊架、雾钟和光圈。帆布色纹和风摆见 [Suncloth.shader](assets/Shaders/BLGL/Suncloth.shader)。[Homeward.lua](scripts/Game/Homeward.lua) 在游戏中按船首尾的实时浪高、敲钟次数与灯塔进度驱动同一支船队 |
 | 景物反射 | 场景稳定后用 `.\Play.cmd --survey-probes` 采集三处 HDR 六面图并预滤波。结果写入 `assets/Reflections` |

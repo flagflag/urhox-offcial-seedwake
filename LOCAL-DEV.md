@@ -1,33 +1,31 @@
 # 守灯 本地源码开发
 
-> **开发环境变更（2026-12-22）**：以后从独立 engine 环境 `D:\urhox-engine` 开发，使用每天早上自动编译的 Windows Release Runtime：`D:\urhox-engine\build_agent\bin\UrhoXRuntime.exe`。主仓 `D:\Maker\UrhoXEditor` 不再每日维护，不应再作为每日默认引擎来源。
+## 默认引擎
 
-Windows 开发只选一棵 UrhoXEditor 源码树。项目位于 `<工作目录>/projects/<项目>` 时默认取 `<工作目录>/UrhoXEditor`。其他布局在 PowerShell 中设置 `$env:URHOX_ENGINE = 'D:\path\to\UrhoXEditor'`，指向仓库根目录。设置后不会尝试其他目录。运行 `.\Play.cmd --doctor` 查看实际位置、资源链接和 SHA-256。
+从 2026-12-22 起，Windows 开发默认使用独立 engine 仓 `D:\urhox-engine` 每天早上编译的 Release Runtime。双击 `Play.cmd` 或 `启动源码版.cmd`，均经 `Play.ps1` 调用 `tools/horizon.py`。旧快捷方式和 `--beta79` 也使用同一入口。
 
-独立 engine 源码仓当前布局与旧宿主仓不同（`D:\urhox-engine\bin` 提供 Data/CoreData/Autoload；不包含 `tools/project-tools` 与 `ai-dev-kit`）。项目脚本的 `URHOX_ENGINE` 仍校验旧布局，切换前需先核对运行时、资源链接以及构建/文档工具的实际可用路径。
+- `.\Play.cmd --doctor` 显示引擎根目录、实际程序、文件更新时间、SHA-256、CMake 构建信息和资源目录。Runtime 位于 `build_agent\bin\UrhoXRuntime.exe`。每次启动记录本次二进制摘要、PID、时间和项目到 `.cache/verdant/runs.jsonl`。每日更新无需修改哈希。
+- 当前构建为静态链接。启动检查同仓 `bin\Data`、`bin\CoreData`、`bin\Autoload` 及其在 `build_agent\bin` 的链接。运行时使用 `-project=<项目根目录>` 挂载 `.project/settings.json` 声明的资源目录并应用 `.project/engine.json`。无需 `Urho3D.dll`、`Res` 或 `engine\` 子目录。
+- 可在 PowerShell 以 `$env:URHOX_ENGINE = 'D:\urhox-engine'` 显式指定引擎根目录。路径无效时终止，不自动改用旧主仓或安装版。显式选择旧式嵌套源码树时才沿用旧启动参数。
+- 正式入口为 `scripts/main.lua`。本地开发保持 `local-resource-dirs`。若有 `.build/debug/manifest.json`、`dist/latest.json` 或 `offline.json`，先核实归属再归档。旧调试清单曾引起 Meadow 模块重复加载。预览索引不影响此模式。
 
-## 进入项目
+## 启动与检查
 
-- 双击 `Play.cmd` 或 `启动源码版.cmd`。两者都通过 `Play.ps1` 执行 `tools/horizon.py`。旧快捷方式和 `--beta79` 仅提示切换并调用同一源码版。
-- `.\Play.cmd --meta` 调源码树 `tools/project-tools/project_builder.py --meta-only`。资源有变化时用 `.\Play.cmd --build` 进行本地扫描、场景校验并生成 `.build/preview/manifest.json`。预览索引只列本地文件，不上传、不发布。仅检查可运行 `.\Play.cmd --check-assets`。旧 `--check` 另校验拍摄时的场景和成片。
-- 截图用 `.\Play.cmd --shot CoastReview --frame 180 --size 1600x900`，换用未占用的名称。默认图片和回执在 `.cache/verdant/`。采样实测用 `python -B tools/check_sampling.py`。场景、角色、探针、纹理与 PV 生成会写正式资产，仅在需要制作时运行。
-- `build_agent/bin` 提供 Windows Release 的 UrhoXRuntime、Urho3D.dll、WorldTerrainCLI 和 ResCache。Res、Data、CoreData 与 Autoload 须连接同仓资源。Vulkan 工具模式显式加载 `engine/bin` 与 `engine/bin/Autoload`，通过项目资源目录读取 `scripts/main.lua` 和 `assets/Scenes/Main.xml`。禁止用发行版补缺。
-- 开发运行使用 `local-resource-dirs`。根下的 `.build/debug/manifest.json`、`dist/latest.json` 或 `offline.json` 会让 Runtime 自动切到另一种加载模式。启动器遇到这些文件会说明原因并停止。先核对归属再归档这些输出。调试清单曾同时加载 `scripts/Game/Meadow.lua` 和 `Game/Meadow.lua`，造成移动时状态缺失。预览索引不会改变启动模式。
+- `.\Play.cmd --shot CoastReview --frame 180 --size 1600x900` 使用未占用的名称。独立 Runtime 用 `tools/runtime_shot.lua` 加载正式入口，读回指定帧并退出，图片和回执默认位于 `.cache/verdant/`。正常游玩不加载取帧脚本。
+- `.\Play.cmd --check-assets` 只读校验场景和资产。`python -B tools/check_sampling.py` 实测材质采样。旧 `--check` 还比对拍摄时的场景和历史视频。
+- `.\Play.cmd --meta` 使用项目构建器生成正式元数据。`.\Play.cmd --build` 做本地扫描与场景校验，生成 `.build/preview/manifest.json`。不上传、不发布。仅制作资源时才运行场景、地形、角色、探针和 PV 生成命令。
+- 地形重建需要所选引擎的 `build_agent/bin/WorldTerrainCLI.exe`。当前独立构建缺此工具，已有地形可直接运行。Web 预览仍需同仓 `build_agent_wasm/bin` 及联网获取的官方播放器、清单和平台资源。缺少相应工具时只停止对应操作，禁止用安装版补缺。
 
-## AI 开发资料
+## 文档与项目构建工具
 
-先读项目私有约束，再运行 `.\Play.cmd --kit` 直接读取所选仓库的 `ai-dev-kit/AGENTS.md`。例如 `.\Play.cmd --kit engine-docs/index.md` 和 `.\Play.cmd --kit skills/build-world-terrain/SKILL.md`。文档、技能、模板、示例和 API 均以这棵源码树为准。
+独立 engine 仓不含 `ai-dev-kit` 或 `tools/project-tools`。这两项目录按需从工具根目录读取，默认以主工程目录为基准查找 `../../UrhoXEditor`。主仓已停止每日维护，仅提供文档和 Python 工具。可用 `$env:URHOX_TOOLS = 'D:/path/to/UrhoXEditor'` 单独指定工具根目录。普通启动、截图及采样无需这些工具。API 如有差异，以所选引擎源码和实测为准。
 
-| 用途 | 相对源码根目录 |
+| 用途 | 位置 |
 |---|---|
-| 引擎、编辑器和插件文档 | `ai-dev-kit/engine-docs/`、`ai-dev-kit/editor-docs/`、`ai-dev-kit/plugin-docs/` |
-| Skills 和示例映射 | `ai-dev-kit/skills/`、`ai-dev-kit/config/examples-config.yaml` |
-| 示例源文件和模板 | `engine/bin/Data/LuaScripts/Hand-picked/`、`Res/templates/` |
-| Lua 库及平台扩展 | `engine/bin/Data/urhox-libs/`、`Res/urhox-libs/` |
-| API 绑定、运行参数和构建配置 | `engine/Source/Urho3D/LuaScript/pkgs/`、`docs/guides/runtime-cli-reference.md`、`tools/project-tools/schemas/` |
+| AI 开发指南 | `.\Play.cmd --kit`、`.\Play.cmd --kit engine-docs/index.md` |
+| 文档、技能、示例索引 | 工具根下的 `ai-dev-kit/{engine-docs,editor-docs,plugin-docs,skills,config}` |
+| 构建器、预览索引与配置规范 | 工具根下的 `tools/project-tools/` |
+| 示例和 Lua 库 | 引擎根下的 `bin/Data/LuaScripts/Hand-picked/`、`bin/Data/urhox-libs/` |
+| API 绑定与启动参数 | 引擎根下的 `Source/Urho3D/LuaScript/pkgs/`、`Source/Tools/UrhoXRuntime/` |
 
-项目原有的文档、.emmylua、.installer、.cli 和各宿主的技能副本保留供追溯。不要以这些旧副本覆盖源码资料，不要执行随包安装器、下载 Runtime 或整套刷新项目。跳过套件中面向云端的执行步骤。没有源码配套工具时明确报告缺项。
-
-## 范围
-
-本机未发现源码编译的桌面编辑器、OfflineShaderCompiler、AssetsCooking 或 WebAssembly 成品。Windows 游戏和本地预览索引无此依赖。Web 工程预览需要同仓 `build_agent_wasm/bin` 中的版本信息、JS、WASM 和播放器清单要求的其他成员，缺失即停止。Web 目标仍需联网读取官方播放器、清单格式与平台资源，未经本轮端到端验证。既有 Web ZIP 独立播放，不参与源码启动。
+项目内旧文档、.emmylua、.installer、.cli 和宿主技能副本仅供追溯。不要执行随包安装器、下载替代 Runtime、整套刷新项目或执行云端发布步骤。
