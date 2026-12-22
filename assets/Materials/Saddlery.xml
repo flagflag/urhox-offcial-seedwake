@@ -1,0 +1,5 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/Saddlery.shader" />
+    <surfacetexture name="grain" texture="Textures/Tideforge/TideEnamel_orm.png" />
+    <surfacetexture name="relief" texture="Textures/Tideforge/TideEnamel_normal.png" />
+</material>

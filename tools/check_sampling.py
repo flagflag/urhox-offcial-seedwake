@@ -1,5 +1,6 @@
 """Read the material samplers after scene startup; XML alone cannot prove the GPU has mip levels."""
 import argparse
+import time
 import re
 import xml.etree.ElementTree as ET
 
@@ -16,10 +17,6 @@ ANISOTROPIC = {
 }
 
 
-def shader_code(path):
-    return re.sub(r'//[^\n]*|/\*.*?\*/', ' ', path.read_text('utf8'), flags=re.S)
-
-
 def bindings():
     assets = horizon.ROOT / 'assets'
     missing = ANISOTROPIC.copy()
@@ -29,10 +26,11 @@ def bindings():
         if shader is None:
             continue
         source = assets / shader.attrib['name']
-        code = shader_code(source)
-        # Shared samplers can be declared in a sibling include, e.g. SurveyBeam.
-        for include in re.findall(r'^\s*#include\s+"([\w.-]+\.shaderinc)"', code, re.M):
-            code += '\n' + shader_code(source.parent / include)
+        code = source.read_text('utf8')
+        # Shared sampler declarations can live in a local shader include.
+        for include in re.findall(r'^\s*#include\s+"([^"/]+\.shaderinc)"', code, re.M):
+            code += '\n' + (source.parent / include).read_text('utf8')
+        code = re.sub(r'//[^\n]*|/\*.*?\*/', ' ', code, flags=re.S)
         for slot in material.findall('surfacetexture'):
             key, texture = slot.attrib['name'], slot.attrib['texture']
             decl = re.search(r'\bsampler\w+\s+' + re.escape(key) + r'\b([^;]*);', code)
@@ -47,9 +45,9 @@ def bindings():
         raise SystemExit('Missing filter_linear_mipmap_anisotropic: ' + ', '.join(sorted(missing)))
 
 
-def check(beta79):
+def check():
     slots = list(bindings())
-    tag = 'CheckSampling79' if beta79 else 'CheckSamplingSource'
+    tag = 'CheckSamplingSource_' + str(time.time_ns())
     entry = horizon.CACHE / (tag + '.lua')
     output = horizon.CACHE / (tag + '.txt.samplers')
     horizon.CACHE.mkdir(exist_ok=True, parents=True)
@@ -84,7 +82,7 @@ function HandleUpdate(event, data)
     try:
         horizon.run(entry.relative_to(horizon.ROOT).as_posix(), tag,
                     ['-vh-camera=3', '-vh-mode=dusk', '-vh-at=8', '-vh-atlas', '-vh-clean'],
-                    960, 540, limit=95, fit_client=True, source=not beta79)
+                    960, 540, limit=95, fit_client=True)
     finally:
         entry.unlink()
     horizon.check_capture_log(horizon.CACHE / (tag + '.log'), (horizon.CACHE / (tag + '.txt')).read_text('utf8'))
@@ -110,5 +108,5 @@ function HandleUpdate(event, data)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--beta79', action='store_true')
-    check(parser.parse_args().beta79)
+    parser.parse_args()
+    check()

@@ -651,7 +651,7 @@ def check(tag,heading=None,ride=None,trail=None):
         root=[names.index('Sash'+side+str(k)) for k in range(6)]
         segments.extend(np.linalg.norm(np.diff(positions[:,root,:],axis=1),axis=2).ravel())
     cfg=digest(horizon.ROOT/'.project/engine.json')
-    result=dict(sitting=tag,runtime=horizon.BIN.name,engine_sha256=cfg,frames=frames,
+    result=dict(sitting=tag,runtime=str(horizon.verify()),engine_sha256=cfg,frames=frames,
                 source_sha256=digest(horizon.ROOT/'.cache/tripo/Neris_Tripo_H35.glb'),
                 model_sha256=digest(source/'Models/Neris.mdl'),animation_sha256=clips,
                 scan=summary,surface=surface,texture_sha256=hashes,

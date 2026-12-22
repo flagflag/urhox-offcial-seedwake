@@ -8,9 +8,9 @@ local min,max,floor=math.min,math.max,math.floor
 local presets={{"dusk","黄昏"},{"storm","暴雨"},{"dive","潜海"},{"night","星夜"}}
 local switches={
     {"ssgi","SSGI"},{"ssr","SSR"},{"fog","体积雾"},{"wet","雨湿表面"},
-    {"iris","光斑投影"},{"lens","景深"},{"pulse","潮音回响"},{"perf","性能叠层"}
+    {"iris","光斑投影"},{"lens","景深"},{"pulse","探灯扫描"},{"perf","性能叠层"}
 }
-local habitats={"暮色岬   /   引航","沉海方舟   /   巡灯","山腹泵站   /   排水"}
+local habitats={"望船岬   /   引航","海底旧站   /   巡灯","山腹泵站   /   排水"}
 local notes={
     {"遇见逆风，它会把两面斜帆压低。","红帆上的白横带，是旧港引航员的旗号。","测风后迎上去，靠近按 E 上鞍。"},
     {"它沿着旧航道巡视夜间沉船。","腹灯扫过海床时，前鳍会先于后鳍掠下。","游过东站的银鱼群，给鳐灯让路。"},
@@ -54,7 +54,7 @@ function D.dials(s,parent)
     end
     key(x,"camera",24,559,162,42,"soft",function() return s.g.orbit.free and "返回角色   F9" or "自由相机   F9" end,
         function() s:flight() end)
-    key(x,"repair",194,559,162,42,"soft","复位闸门与机巧",function() s:repair() end)
+    key(x,"repair",194,559,162,42,"soft","复位闸门与机械兽",function() s:repair() end)
     key(x,"record",24,615,332,46,"major","录制实机 PV     /     75 s",function() s:record() end,nil,P.amber)
     key(x,"back",24,704,332,30,"soft","返回    Tab",function() s:panels(false,false) end)
 end
@@ -81,7 +81,7 @@ function D.journal(s,parent)
         local b=s.book --[[@as FieldDisplay]]
         local a=b.a
         C.back(v,w,h,P.amber,1)
-        C.heading(v,"FIELD   /   02","方舟机巧图鉴",P.amber)
+        C.heading(v,"FIELD   /   02","机械兽图鉴",P.amber)
         P.label(v,w-24,61,a.spec.code,14,P.sand,P.right,240,2.3,true)
         P.text(v,w*.5,470,"左右拖动旋转     /     滚轮缩放",13,P.note,P.mid,255,.4)
         P.text(v,24,565,a.spec.title,21,P.foam,P.left,255,1.,true)
@@ -143,10 +143,10 @@ function D.pause(s)
     art(panel,0,0,1240,794,function(v,w,h)
         local j=s.g.journey
         P.rose(v,29,39,72)
-        P.title(v,76,29,"远征手记",27,P.foam,P.left,4)
+        P.title(v,76,29,"守灯手记",27,P.foam,P.left,4)
         P.title(v,78,58,Book.wordmark,12,P.gold,P.left,5)
         P.line(v,0,85,w,85,P.gold,97)
-        local goal=j.detour and ("野外花谱    /    "..s.g.flowers.name) or Book.acts[j.act].."    /    "..j.title
+        local goal=j.detour and ("野花册    /    "..s.g.flowers.name) or Book.acts[j.act].."    /    "..j.title
         P.label(v,w,26,goal,15,P.gold,P.right,255,1.2,true)
         P.label(v,w,53,j.label,16,P.paper,P.right,255,.4)
         P.line(v,0,724,w,724,P.gold,94)
@@ -154,7 +154,7 @@ function D.pause(s)
     end)
     key(panel,"resume",0,738,150,54,"resume","继续旅程",function() s:panels(false,false) end)
     key(panel,"restore",180,738,160,54,"menu",function()
-        return s.g.journey.up and "看向信标" or "返回同步点"
+        return s.g.journey.up and "看向信标" or "返回落脚点"
     end,function()
         s:panels(false,false)
         s.g.journey:recover(s.g)

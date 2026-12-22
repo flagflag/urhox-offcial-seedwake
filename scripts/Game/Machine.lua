@@ -93,7 +93,7 @@ function A.new(n,kind,land,slot)
     end
     local a=setmetatable({node=n,kind=kind,land=land,spec=species[kind],spawn=n.worldPosition,
         orientation=n.worldRotation,mesh=mesh,bone=bones,t=0.0,speed=0.0,cycle=0.0,bloom=0.0,rider=false,
-        light=partMaterial(mesh,"Oculus"),alert=0.0,defeated=false,slot=slot or 1,
+        light=partMaterial(mesh,"Oculus"),defeated=false,slot=slot or 1,
         activity="",progress=0.,weight=0.,
         listen=0.,brace=0.,strike=1.,recoil=1.,side=0.,crank=0.,
         unclad={},spent={},feet={},gait=0.0,lean=0.0,nod=0.0,damage=0.0},A)
@@ -103,6 +103,7 @@ function A.new(n,kind,land,slot)
     elseif kind=="Keeper" then
         mountLight(n,bones,"FurnaceLeak")
     end
+    a:signal(0)
     M.clad(n,kind)
     return a
 end
@@ -111,6 +112,7 @@ function A:signal(level)
     self.alert=level
     local hue=level<0 and V(.024,4.3,3.11) or level==0 and V(.043,2.93,7.986) or
         (level==1 and V(6.54,3.16,.053) or V(8.65,.063,.012))
+    if self.kind=="Strider" and level==0 then hue=V(7.6,2.15,.09) end
     if self.kind=="Keeper" and level==2 then hue=V(1.38,4.93,3.64) end
     self.light:SetShaderParameter("hue",Variant(hue))
 end
@@ -148,6 +150,30 @@ function A:gaitStep(dt)
     return motion,pace,stride
 end
 
+local shoeHeight=.202
+---@param animal WildMachine
+---@return Vector3
+local function stancePoint(animal,leg,motion)
+    local footfall=animal.spec.root+leg.hip+leg.upper+leg.lower
+    if animal.kind=="Strider" then
+        footfall=footfall-V.FORWARD*((leg.upper.z+leg.lower.z)*.44*motion)
+        -- Brace on the starboard pair. The other two shoes gather under the
+        -- chassis for the first stride; give up the long reach on a bank.
+        if motion<1. then
+            local fall=max(0.,animal.node.worldPosition.y-animal:floor(animal.node:LocalToWorld(footfall)))
+            local offset
+            if leg.s>0 then
+                -- Leave a bend in the hock even at full brace on level ground.
+                offset=leg.fore and max(0.,.268-fall) or -max(0.,.409-fall)
+            else
+                offset=leg.fore and -1.066 or .846
+            end
+            footfall=footfall+V.FORWARD*(offset*(1.-motion)^2)
+        end
+    end
+    return animal.node:LocalToWorld(footfall)
+end
+
 ---@param animal WildMachine
 local function step(animal,i,leg,motion,pace,stride,dt)
     local hip,knee,hoof=animal.bone["Hip"..i],animal.bone["Knee"..i],animal.bone["Hoof"..i]
@@ -156,14 +182,13 @@ local function step(animal,i,leg,motion,pace,stride,dt)
     local phase=keeper and leg.phase or leg.phase+(leg.gallop-leg.phase)*pace*pace
     local p=(phase+animal.cycle)%1
     local fore=leg.fore
-    local pole=V(.09*leg.s,0,fore and 1 or -1)
-    local contact=keeper and .267 or .202
+    local contact=keeper and .267 or shoeHeight
     local u=leg.upper --[[@as Vector3]]
     local v=leg.lower --[[@as Vector3]]
     local stance=keeper and .47 or .51-.293*pace
     local swing=max(0.,(p-stance)/(1.-stance))
     local reach=stride*(stance*.5-p+swing*swing*(3.-2.*swing))
-    local rest=base:LocalToWorld(animal.spec.root+leg.hip+u+v)
+    local rest=stancePoint(animal,leg,motion)
     local foot=animal.feet[i]
     if not foot then
         foot={rest=rest,velocity=V.ZERO,phase=p,anchor=rest,landed=false}
@@ -185,11 +210,27 @@ local function step(animal,i,leg,motion,pace,stride,dt)
     foot.phase=p
     local release=min(1.,swing*3.3)
     touchdown=foot.anchor+(touchdown-foot.anchor)*(release*release*(3.-2.*release))
+    if animal.kind=="Strider" then
+        -- A tight turn can carry the chassis across a planted shoe. Keep the
+        -- split toes and both brake cylinders on their own side of the keel.
+        local out=base.worldRight*leg.s
+        local offset=(touchdown-base.worldPosition):DotProduct(out)
+        if offset<.31 then touchdown=touchdown+out*(.31-offset) end
+    end
     local lift=motion*(.258+.109*pace)*sin(swing*pi)^1.64
     local h=animal:floor(touchdown)
     local target=V(touchdown.x,h+contact+lift,touchdown.z)
-    if keeper then pole=V(leg.s*.74,1,leg.tier*.1) end
     local aim=hip.parent:WorldToLocal(target)-hip.position --[[@as Vector3]]
+    local pole
+    if keeper then
+        pole=V(leg.s*.74,1,leg.tier*.1)
+    elseif animal.kind=="Strider" and fore then
+        -- Fold between the stirrup and the opposite damper on the return stroke.
+        local tuck=min(1.,max(0.,(.54-aim.z)*2.65))
+        pole=V(leg.s*(.09-.54*tuck),0,-1)
+    else
+        pole=V(.09*leg.s,0,fore and 1 or -1)
+    end
     local a,b=solve(u,v,aim,pole)
     hip.rotation=a
     knee.rotation=b
@@ -237,22 +278,38 @@ local function strider(a,dt,hit)
     b.Hull.position=a.spec.root+V(sin(t*1.98)*.017,-.082-.071*s+s*beat*.058+cos(3.23*t)*.011-sink,
         -.19*brace+.3*reach-.104*hit)
     b.Hull.rotation=Q(pitch+sin(a.cycle*2*pi)*s*4+rock,1.73*sin(t),-a.lean*9+hit*a.side*9)
-    local neck=27*bow-18*listen+13*brace+32*reach-13*rebound-11*hit+41*crop+15*pluck-14*wind
-    b.Neck.rotation=Q(2.83*sin(t*1.65)+pace*23+beat*4*s+neck,6*sin(t*.9)+a.lean*13+22*sample,2*cos(t*.74))
-    b.Skull.rotation=Q(2.95*cos(t*1.1)-pace*19+6*bow+6*listen+15*brace-24*reach-21*crop+9*pluck,
+    -- On a bank the downhill shoe can be out of reach even with the correct pitch.
+    -- Settle the chassis once before solving any of the four legs or the saddle.
+    if s<1. then
+        local drop=0.
+        for i,leg in ipairs(a.spec.legs) do
+            local foot=stancePoint(a,leg,s)
+            local hip=b["Hip"..i].worldPosition
+            local span=leg.upper.length+leg.lower.length-.005
+            local vertical=math.sqrt(max(0.,span^2-(foot.x-hip.x)^2-(foot.z-hip.z)^2))
+            drop=max(drop,hip.y-vertical-a:floor(foot)-shoeHeight)
+        end
+        -- Braking and grazing already use part of the belly clearance.
+        drop=min(drop,.45-sink)
+        if drop>0 then b.Hull.position=b.Hull.position-V.UP*(drop*(1.-s)) end
+    end
+    local neck=17*bow-12*listen+8*brace+16*reach-11*rebound-8*hit+34*crop+7*pluck-9*wind
+    b.Neck.rotation=Q(2.83*sin(t*1.65)+pace*9+beat*3*s+neck,5*sin(t*.9)+a.lean*9+12*sample,2*cos(t*.74))
+    b.Skull.rotation=Q(2.95*cos(t*1.1)-pace*7+6*bow+6*listen+11*brace-16*reach-13*crop+6*pluck,
         8.1*sin(.77*t)+a.lean*9+crop*17*sin(8*u),2.37*sin(t*1.32)+12*listen-12*sample)
-    -- The fans catch the call before the neck bows. Keep the saddle clear at speed.
+    -- Reef around the shoulder shaft, independent of where the pilot is looking.
     local fold=max(pace,bow*.77,brace+reach,crop)
     a.bloom=a.bloom+(fold-a.bloom)*(1.-math.exp(-dt*4.8))
-    local sweep=5+32*a.bloom+4*sin(2*t)-22*listen+13*brace
-    local dip=-4-24*a.bloom+2.6*cos(t*1.83)+18*listen-19*brace
-    local trim=11*a.lean+3*sin(t*2.39)+14*hit*a.side
+    local sweep=7*a.bloom+1.8*sin(2*t)-27*listen
+    local dip=-9*a.bloom+1.6*cos(t*1.83)+15*listen-4*brace
+    local trim=6*a.lean+1.9*sin(t*2.39)+8*hit*a.side
     -- Test the crosswind with the windward sail before opening the other.
     local port=wind*pulse(u,.32,.75)
     local starboard=wind*pulse(u-.21,.42,.79)
-    b.PinnaL.rotation=Q(dip+21*port,-sweep+34*port,trim+16*a.bloom+27*port)
-    b.PinnaR.rotation=Q(dip+21*starboard,sweep-34*starboard,trim-16*a.bloom-27*starboard)
-    b.Tail.rotation=Q(34*pace+5*sin(t*.87)+28*listen+42*brace-21*reach,14*sin(t*1.5)-a.lean*24,-trim)
+    local weathercock=(1.-s)*(1.-max(fold,listen,wind))*(.92+.08*cos(t*1.45))
+    b.PinnaL.rotation=Q(dip+12*port+18*weathercock,-sweep+21*port+9*weathercock,trim+6*a.bloom+8*port)
+    b.PinnaR.rotation=Q(dip+12*starboard-6*weathercock,sweep-21*starboard,trim-6*a.bloom-8*starboard)
+    b.Tail.rotation=Q(10*pace+5*sin(t*.87)+14*listen+18*brace-14*reach,14*sin(t*1.5)-a.lean*24,-trim)
     for j,leg in ipairs(a.spec.legs) do step(a,j,leg,s,pace,stride,dt) end
 end
 
@@ -384,7 +441,7 @@ function A:cuePoint(kind)
     local b=self.bone
     if kind=="tap" or kind=="retap" then
         local left=kind=="tap"
-        local p=(left and b.PinnaL or b.PinnaR):LocalToWorld(V(left and -.29 or .29,-.2,.6))
+        local p=(left and b.PinnaL or b.PinnaR):LocalToWorld(self.spec.jaw(left and -1 or 1,.42))
         return V(p.x,self:floor(p)+.028,p.z)
     elseif kind=="vent" or kind=="purge" then
         local side=kind=="vent" and -1 or 1
@@ -474,7 +531,7 @@ function A:check()
         local foot=self.bone["Hoof"..i]
         if foot then
             local q=foot.worldPosition
-            info[#info+1]=string.format("foot%d=%.3f",i,q.y-self:floor(q)-(self.kind=="Keeper" and .267 or .202))
+            info[#info+1]=string.format("foot%d=%.3f",i,q.y-self:floor(q)-(self.kind=="Keeper" and .267 or shoeHeight))
         end
     end
     return string.format("VH/RIG %s bones=%d decals=%s %s",self.kind,self.mesh.skeleton.numBones,

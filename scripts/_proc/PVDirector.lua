@@ -30,7 +30,7 @@ local dt=1./60
 ---@field start integer
 ---@field shot integer
 ---@field frame integer
----@field layer integer
+---@field cast ArkSession
 ---@field step integer
 ---@field last integer
 ---@field marks integer
@@ -39,12 +39,8 @@ local dt=1./60
 ---@field edge Light
 ---@field bounce Light
 ---@field lens DepthOfField
+---@field bloomSpread number
 ---@field point Node
----@field clayId integer
----@field fracture ArkFracture
----@field spectral FocusProjector
----@field surge ArkSurge
----@field relay ArkRelay
 local M={}
 M.__index=M
 
@@ -67,8 +63,8 @@ function M.new(scene,w,n,hero,herd,screen,opt,report)
         reader=Image:new(),width=math.floor(graphics.width),height=math.floor(graphics.height),
         folder=opt.director,counter=0,index=-1,count=0,limit=tonumber(opt.stop) or 4500,done=false,
         active=false,options=opt,report=report,
-        shot=math.floor(tonumber(opt.first) or 1),frame=-106,step=math.floor(tonumber(opt.skip) or 1),
-        last=math.floor(tonumber(opt.last) or 8),queue={},sync=0,marks=0
+        shot=math.floor(tonumber(opt.first) or 0),frame=-106,step=math.floor(tonumber(opt.skip) or 1),
+        last=math.floor(tonumber(opt.last) or #Flight.lengths),queue={},sync=0,marks=0
     },M)
     report(string.format("VH/CINEMA resolution=%dx%d pipeline=DeferredDesktop step=1/60s ultra=%s ssr=%d ssgi=%d",
         self.width,self.height,tostring(renderer:GetVolumetricFogQuality()==VOLUMETRIC_FOG_QUALITY_ULTRA),
@@ -88,14 +84,8 @@ function M.new(scene,w,n,hero,herd,screen,opt,report)
     self.lens=self.camera.node:GetComponent("DepthOfField")
     self.point=scene:GetChild("F1",true)
     self.lens:FocusOnNode(self.point)
-    self.clayId=w.zone:AddGBufferPostProcess(assert(cache:GetResource("Material","Materials/Schist.xml")))
-    assert(self.clayId>0)
-    self.fracture=require("Game.Fracture").new(scene,herd,report)
-    self.spectral=require("Game.Focus").new(scene,herd,w)
-    self.surge=require("Game.Surge").new(scene,w)
-    self.relay=require("Game.Relay").new(scene,herd,{},self.fracture,report,
-        function(...) self.surge:play(...) end)
-    assert(self.shot>=1 and self.shot<=self.last and self.last<=8 and self.step>=1)
+    self.cast=Actors.new(self)
+    assert(self.shot>=0 and self.shot<=self.last and self.last<=#Flight.lengths and self.step>=1)
     self.start=Flight.offsets[self.shot]
     if self.shot==4 then self.frame=-313 end
     Actors.cut(self)
@@ -143,7 +133,7 @@ function M:present(f)
     self:read(f)
     if self.active then
         if f-self.counter>=2 then
-            self.report(string.format("VH/WRAP saved=%d last=%d sync=%d marks=%d hits=%d",self.count,self.index,self.sync,self.marks,self.relay.hits))
+            self.report(string.format("VH/WRAP saved=%d last=%d sync=%d marks=%d vents=%d",self.count,self.index,self.sync,self.marks,self.cast.pressure.count))
             self.done=true
         end
         return
@@ -177,12 +167,17 @@ function M:present(f)
     self.hero.elapsed=sceneTime-dt
     Actors.stage(self,i,t)
     Flight.frame(self,i,t)
+    if i==12 and self.cast.journey.lantern.enabled then
+        local p=self.camera:WorldToScreenPoint(self.cast.journey.lantern.worldPosition)
+        self.report(string.format("VH/LENS f=%d x=%.5f y=%.5f",self.index,p.x,p.y))
+        assert(p.x>.08 and p.x<.92 and p.y>.08 and p.y<.92,"lens out of frame")
+    end
     w:update(dt)
     Actors.after(self)
-    if self.options.bank and i==4 and n>=240 then
+    if self.options.bank and i==7 then
         self.screen.directory=self.options.bank
     end
-    if i~=4 and self.screen.directory then
+    if i~=7 and self.screen.directory then
         self.screen.feed:SetShaderParameter("single_frame",Variant(0.))
         self.screen.directory=nil
         self.screen.slice=nil
@@ -190,7 +185,7 @@ function M:present(f)
     end
     self.screen:update(dt,math.max(0.,(n+180)*dt))
     s:Update(dt)
-    if i==4 or i==5 then
+    if i>=4 and i<=8 then
         local arm,wrist=self.hero:pull()
         if arm~=0 and n>=0 then
             local delta=wrist-self.camera.node.worldPosition
@@ -200,7 +195,6 @@ function M:present(f)
         end
     end
     if f==24 or f==57 then Meadow.refresh(s) end
-    if i==8 and n==0 then self.report("VH/PASS 1 frame=4080") end
     if n==0 then
         self.report(string.format("VH/CIRRUS view=%.2f shadow=%.2f distance=%.2f perSample=%s",w.cloud.viewSampleCountScale,
             w.cloud.shadowSampleCountScale,w.cloud.tracingMaxDistance,tostring(w.cloud.perSampleAtmosphereTransmittance)))
@@ -214,8 +208,8 @@ function M:present(f)
             self.hero.actor.position:ToString()))
         assert(math.abs(s.elapsedTime-sceneTime)<.0001 and math.abs(w.ocean:GetTime()-sceneTime)<.0001,"clock drift")
     end
-    if i==4 and n==650 then self.report(self.screen:check()) end
-    if i==7 and n==465 then self.report(self.network:check()) end
+    if i==7 and n==284 then self.report(self.screen:check()) end
+    if i==13 and n==405 then self.report(self.network:check()) end
     if (i==self.last and n==Flight.lengths[i]-1) or self.index==self.limit-1 then self.active=true end
 end
 
@@ -227,7 +221,7 @@ function M:tick(f)
     end
 end
 function M:close()
-    self.surge:clear()
+    self.cast.fx:clear()
     UI.Shutdown()
 end
 return M

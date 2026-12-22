@@ -101,7 +101,8 @@ local function light(scene)
     zone.bloomMultiScaleThreshold=1.24
     zone.bloomMultiScaleSizeScale=4
     zone.vignetteEnabled=true
-    zone.vignetteIntensity=.24
+    zone.vignetteTexture=assert(cache:GetResource("Texture2D","Textures/OpticalVignette.png"))
+    zone.vignetteIntensity=1
     zone.volumetricFogEnabled=true
     zone.volumetricFogDensity=.00107
     zone.volumetricFogScatteringColor=Color(.55,.71,.88)

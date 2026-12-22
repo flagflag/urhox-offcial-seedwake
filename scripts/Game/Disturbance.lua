@@ -53,7 +53,7 @@ function D:begin(clock)
     self.now=clock
 end
 
--- id 0 is reserved for the explorer. Fragments reuse their stable spawn index.
+-- Zero is the explorer, positive IDs are gate fragments, negative IDs are boats.
 -- Breaking contact ends one polyline. Re-entering the water starts a new one.
 ---@param id integer
 ---@param p Vector3
@@ -79,7 +79,7 @@ function D:touch(id,p,immersion)
                 local b={x=p.x,z=p.z,t=t,k=gain}
                 if a.k==0. then a.k=.817*gain end
                 local list=body and self.swimmer or self.debris
-                list[#list+1]={a=a,b=b,width=body and .413 or .31}
+                list[#list+1]={a=a,b=b,width=body and .413 or id<0 and .88 or .31}
                 if #list>20 then table.remove(list,1) end
                 self.heads[id]=b
                 return

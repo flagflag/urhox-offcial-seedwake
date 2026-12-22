@@ -55,14 +55,14 @@ local function herb(v,g,w,h)
     end
 end
 
-local places={"白穗草甸","红帆","掠风","断桥","风闸","入海口","","蓝色展厅","灯芯","巨屏侧廊","潮汐泵","","灯座","升降圆台"}
+local places={"白穗草甸","红帆","帆鹿","断桥","风闸","入海口","","水下展厅","灯芯","巨屏侧廊","潮汐泵","","灯座","升降圆台"}
 ---@param g ArkSession
 local function destination(g)
     local j,p=g.journey,g.pressure
-    if j.edge then return "同步点" end
+    if j.edge then return "落脚点" end
     if j.detour then return g.flowers.name end
     if j.step==4 or j.step==5 then
-        if not g.player.riding then return "掠风" end
+        if not g.player.riding then return "帆鹿" end
         if j.gust>0 then return "风闸开启中" end
     elseif j.step==7 then
         if j.progress then return g.dial.lift>0 and "托起来信" or "停稳借泡" end
@@ -130,7 +130,7 @@ local function beacon(v,g,w,h)
         P.kite(v,x,y,21+19*u,26+19*u,c,211*(1-u),2)
     end
     local label=destination(g)
-    if touch then label=(j.button=="E" and "已抵达 · " or "潮音 · ")..label
+    if touch then label=(j.button=="E" and "已抵达 · " or "探灯 · ")..label
     elseif not j.progress then label=label.."   "..j.metres.." m" end
     local a=P.width(v,label,17,.4,true)*.5+10
     P.band(v,x-a,y-61,a*2,28,P.oil,197,3)
@@ -159,7 +159,7 @@ end
 ---@param g ArkSession
 local function sketch(v,g,w,h)
     local x,y=w*.5,h*.72
-    local text,progress="让机巧留在画面中央",0.
+    local text,progress="让机械兽留在画面中央",0.
     for i,k in ipairs(g.focus.study) do
         if k>progress and not g.focus.studied[i] then
             text,progress="写生    /    "..g.herd[i].spec.title,k

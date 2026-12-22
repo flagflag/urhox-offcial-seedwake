@@ -72,11 +72,13 @@ local function build()
     diver(scene)
     local traverse=require "_proc.Traverse"
     traverse.bake(scene)
+    require("_proc.Packet")(scene)
     require("_proc.SpotBanks")(scene)
     local path=K.root.."Scenes/Main.xml"
     assert(scene:SaveXML(path),"save scene")
     local verify=Scene()
     assert(verify:LoadXML(path),"reload scene")
+    assert(verify:GetChild("Homeward"):GetChild("RedRig",true):GetComponent("StaticModel").model)
     assert(verify:GetChild("Caldera"):GetComponent("WorldTerrain").world)
     assert(verify:GetChild("Spine",true):GetComponent("StaticModel").model)
     for i=1,8 do assert(verify:GetChild("S"..i,true):GetComponent("Camera")) end

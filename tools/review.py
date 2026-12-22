@@ -27,8 +27,14 @@ def check(condition, message):
 
 def scene():
     horizon.verify()
+    # --meta-only does not index the offline generators excluded by the project.
+    project = ROOT / '.project'
+    build = json.loads((project/'settings.json').read_text('utf-8-sig'))['build']
+    generators = {f.resolve() for mask in build['asset_ignores'] if mask.startswith('../scripts/')
+                  and mask.endswith('.py') for f in project.glob(mask)}
     files = [p for parent in (ART, SCRIPTS) for p in parent.rglob('*')
-             if p.is_file() and p.suffix not in ('.meta', '.mjs', '.pyc') and p.name != '.luarc.json']
+             if p.is_file() and p.suffix not in ('.meta', '.mjs', '.pyc') and p.name != '.luarc.json'
+             and p not in generators]
     uids = {}
     for path in files:
         check(path.stat().st_size and path.suffix.lower() != '.vox', str(path))
@@ -130,10 +136,10 @@ def movies():
           'Main.xml has changed since filming')
     check(slate['source'] == studio.source_key(), 'Project has changed since filming')
     camera = slate['cinema']
-    check(camera['starts'] == list(studio.STARTS) and camera['passes'] == list(studio.CUTS[7:]),
+    check(camera['starts'] == list(studio.STARTS) and camera['events'] == sorted(set(studio.LOCKS)-set(studio.BLOOMS)),
           'Cinematography markers disagree with the recording')
     check(camera['source_frames'] == slate['raw']['count'] == 4500 and
-          camera['rail_fps'] == 60 and camera['slates'] == 72, 'Incomplete raw capture')
+          camera['rail_fps'] == 60 and camera['slates'] == studio.SLATES, 'Incomplete raw capture')
     check(len(slate['raw']['bmp_sequence_sha256']) == 64 and
           not any(slate['raw']['luma_extremes']) and not slate['raw']['frozen_pairs'],
           'Source picture checks failed')

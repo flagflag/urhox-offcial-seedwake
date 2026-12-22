@@ -6,7 +6,9 @@ from scipy.ndimage import map_coordinates
 from PIL import Image
 
 ROOT=Path(__file__).resolve().parents[2]
-CLI=Path(r'C:\Maker\UrhoXEditor-beta.8\UrhoXEditor1\versions\0.9.0-beta.79_20261210.125401.2bc62e583d77\ExportBases\Windows\WorldTerrainCLI.exe')
+import sys
+sys.path.insert(0, str(ROOT/'tools'))
+from horizon import TERRAIN as CLI, source_file
 TMP=ROOT/'.cache/verdant/coast'
 ASSETS=ROOT/'assets'
 N=2049
@@ -118,7 +120,9 @@ def terrain(build=True, height_only=False):
         cmd+=['--layer',name+'='+str(path)]
     print("basin/elevation",h.min(),h.max(),"holes",holes.sum(),"path [z,x,y]")
     print([(k,round(float(cx[1024-k,0]),1),round(float(h[1024-k,1024+round(cx[1024-k,0])]),2)) for k in range(-264,155,16)])
-    if build: subprocess.run(cmd,check=True)
+    if build:
+        source_file(CLI)
+        subprocess.run(cmd,check=True)
 
 # Detail maps have their own GPU pass (tools/tideforge.py --strata). Rebuilding
 # elevation or control weights must not replace the painted surface arrays.

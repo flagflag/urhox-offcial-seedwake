@@ -142,8 +142,14 @@ return function()
             if not j.reply then
                 c.use=j.timer>5.94
             elseif j.timer-j.reply>2.3 then
-                assert(n==16 and j.up and d.passage=="鳐翼纹")
+                assert(n==16 and j.up and d.passage=="灯鳐印")
                 assert(flashes==3 and g.network.corona.brightness<120)
+                local h=g.homeward
+                assert(h.count==1 and not h.boats[2].enabled and not h.boats[3].enabled)
+                if j.timer-j.reply>3.6 then g.test:proof(86) end
+                if j.timer-j.reply>8. then g.test:proof(88) end
+                if j.timer-j.reply<11. then return true end
+                assert(h.called and not h.filming and h.boats[1].position.x<20.)
                 g.test:proof(76)
                 c.menu=true
                 return done(g,"three-flashes-not-restart")
@@ -155,25 +161,29 @@ return function()
             end
             return true
         elseif step==12 then
-            if at(.37) or at(.79) then
+            if at(.62) then g.test:proof(93) c.x=-1. end
+            if at(1.24) then g.test:proof(92) c.x=-1. end
+            if at(1.86) then g.test:proof(91) end
+            if at(2.) or at(2.42) then
                 assert(ui.menu and n==16 and j.reply)
                 click("newrun")
             end
-            if at(1.06) or at(1.49) then c.inspect=true end
-            if at(1.32) then
+            if at(2.69) or at(3.12) then c.inspect=true end
+            if at(2.95) then
                 assert(ui.open and ui.book.index==3)
                 for i=1,3 do
                     assert(not g.herd[3].bone["Plate"..i]:GetChild("PilotLight"))
                     assert(not ui.book.a.bone["Plate"..i]:GetChild("PilotLight"))
                 end
             end
-            if elapsed<1.65 then return true end
+            if elapsed<3.28 then return true end
             assert(n==1 and not j.up and not j.key and not j.coreReady and j.warp==0.)
             assert(j.seed.enabled and not j.lantern.enabled)
             assert(not j.reply and d.lit==0 and d.passage=="" and not d.supported)
-            assert(#d.tune==0 and d.surge==0 and d.breath==0 and not g.puffers.alongside)
+            assert(#d.corals==0 and d.surge==0 and d.breath==0 and not g.puffers.alongside)
             for _,seed in ipairs(g.flowers.seeds) do assert(not seed.enabled) end
             assert(g.pressure.steps==0 and not next(g.pressure.plates) and not g.pressure.contact)
+            assert(not g.homeward.start and not g.homeward.called and g.homeward.boats[1].position.x>60.)
             for _,lamp in ipairs(d.ribs) do assert(not lamp.enabled) end
             assert(not d.received[1] and not d.received[2] and not d.received[3])
             assert(not g.boarded and g.network.count==0 and g.network.height==0.)

@@ -106,7 +106,7 @@ function M:repair()
     end
     j:restored(g)
     self.flags.pulse=false
-    self:hint("闸门与机巧已复位，泄压进度保留")
+    self:hint("闸门与机械兽已复位，泄压进度保留")
     g.report("VH/RESTORED gate="..tostring(g.damage.lock.enabled).." broken="..g.herd[3].damage)
 end
 function M:record()

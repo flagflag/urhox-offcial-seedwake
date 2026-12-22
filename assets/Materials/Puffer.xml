@@ -1,4 +1,5 @@
 <material>
     <surfaceshader name="Shaders/BLGL/Puffer.shader" />
+    <surfacetexture name="glaze" texture="Textures/Tideforge/TideEnamel_albedo.png" />
     <surfacetexture name="enamel" texture="Textures/Tideforge/TideEnamel_orm.png" />
 </material>

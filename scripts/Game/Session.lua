@@ -7,6 +7,7 @@ local Meadow=require "Game.Meadow"
 ---@class ArkSession
 ---@field scene Scene
 ---@field journey IslandVoyage
+---@field homeward ChannelCrossing
 ---@field flowers Wildflowers
 ---@field dial SignalDial
 ---@field network SignalNetwork
@@ -60,6 +61,8 @@ function G.new(scene,hero,weather,animals,opt,report,network)
     self.pressure=require("Game.Pressure").new(scene)
     self.dial=require("Game.Resonance").new(scene)
     self.journey=require("Game.Voyage").new(scene,hero.actor.worldPosition)
+    self.homeward=require("Game.Homeward").new(scene)
+    self.homeward.intro=self.interactive or opt.hud or false
     self.sound=require("Game.Sound.Soundscape").new(self)
     self.journey:stage(self,1)
     if opt.route=="tour" or opt.route=="express" or opt.route=="bridge" then
@@ -148,13 +151,14 @@ function G:update(dt)
     end
     self.age=self.age+dt
     local c=self:actions(dt)
+    local acting=c.inspect or c.menu or c.free or c.x~=0 or c.z~=0 or c.scan or c.aim or c.jump
+        or c.reset or c.botany or c.crouch or c.use or math.abs(c.dx)+math.abs(c.dy)>3
+    if acting then self.homeward.intro=false end
     if self.arrival then
         local a=self.arrival
         a.tick=a.tick+dt
         a.reveal=a.reveal+dt
-        if a.reveal>=.71 or c.inspect or c.menu or c.free or c.x~=0 or c.z~=0 or c.scan or c.aim or c.jump then
-            self.arrival=nil
-        end
+        if a.reveal>=.71 or acting then self.arrival=nil end
     end
     local orbit,p=self.orbit,self.player
     if self.visor then c=self.visor:update(dt,c) end
@@ -186,6 +190,7 @@ function G:update(dt)
     self.focus:update(dt)
     if self.hp>0 and not p.locked then self.focus:observe(self,dt) end
     local debris=self.damage
+    debris.trails:begin(self.weather.ocean:GetTime())
     local landing,weight=debris:update(dt,p.submerged and p:point() or nil)
     if landing and weight and self.sound then
         self.sound:emit("clang",landing.position,.12+.53*weight,1.21-.71*weight)
@@ -208,6 +213,8 @@ function G:update(dt)
         end
     end
     self.journey:update(self,c,dt,letter)
+    self.homeward:update(self)
+    debris.trails:apply()
     if self.journey.gust>0 then self.herd[1].listen=math.sin(math.pi*self.journey.gust) end
     if p.event~="" then self:effect(p.event,p:point()+V.UP*.49,V.ZERO,1) end
     self.fx:update(dt,p,self.watchers[3])
@@ -224,7 +231,8 @@ function G:after(dt)
     local waiting=j.step==12 and j.progress~=nil and not p.aiming
     cam.overview=cam.overview+((waiting and 1. or 0.)-cam.overview)*(1.-math.exp(-5.4*dt))
     p:position(dt)
-    if j.step==14 and p.hold>0 then cam:insert(j)
+    if self.homeward.filming then self.homeward:frame(self)
+    elseif j.step==14 and p.hold>0 then cam:insert(j)
     elseif j.step==15 then cam:crane(j) end
     local at=p:point()
     for _,a in ipairs(self.herd) do

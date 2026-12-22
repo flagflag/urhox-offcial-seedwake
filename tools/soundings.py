@@ -1,4 +1,4 @@
-"""Bake the Seedwake folios from our local production archive (Pillow, numpy, scipy).
+"""Bake the 守灯 folios from our local production archive (Pillow, numpy, scipy).
 Only the finished plates in assets are needed to run the game.
 """
 from math import pi, cos, sin
@@ -51,8 +51,8 @@ def instruments():
     mask = Image.new('L', (1600, 360))
     draw = ImageDraw.Draw(mask)
     font = ImageFont.truetype(str(ROOT/'assets/Fonts/SeedwakeSerif.ttf'), 326)
-    for i, ch in enumerate('潮下春信'):
-        draw.text((200+400*i, 156), ch, anchor='mm', font=font, fill=255)
+    for i, ch in enumerate('守灯'):
+        draw.text((600+400*i, 156), ch, anchor='mm', font=font, fill=255)
     leaf(mask, 'WakeTitle')
 
     # Sails on the pilot's cloak meet in a beacon over the split tide.

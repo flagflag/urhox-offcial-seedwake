@@ -3,7 +3,7 @@
 local V,Q=Vector3,Quaternion
 local sin,cos,min,max=math.sin,math.cos,math.min,math.max
 local radius,charge,travel,fade=2.15,.98,.42,.22
-local hint="蜜栗豚正在蓄压，游出光圈或按 F 安抚"
+local hint="泡泡鱼正在蓄压，游出光圈或按 F 安抚"
 local function ease(x)
     x=min(1.,max(0.,x))
     return x*x*(3.-2.*x)
@@ -328,7 +328,7 @@ local function escort(f,diver,g)
         local spot=g.dial.west+V(-.43+1.31*cos(k*2.4),-.62+.43*sin(k*3.83),1.49*sin(k*2.4))
         return spot,(diver-g.dial.west).length<8.5 and g.dial.lift==0.
     end
-    if i==7 and g.journey.step==7 and #g.dial.tune>0 and (diver-f.home).lengthSquared<11^2 then
+    if i==7 and g.journey.step==7 and #g.dial.corals>0 and (diver-f.home).lengthSquared<11^2 then
         return diver+V(1.8*cos(k*2.4),-1.3+.57*sin(k*2.4),1.9*sin(k*2.4)),g.dial.chime>.26
     end
     if not g.journey.key or i<10 or k>4 then return end
@@ -358,7 +358,7 @@ function P:update(t,dt,diver,g)
         if self.active then
             burst(self.active,self.relief)
             if g.journey.visible<=0 or g.journey.toast==hint then
-                g.journey:notify("蜜栗豚收起了刺，趁现在游过去",2.1)
+                g.journey:notify("泡泡鱼合上了甲瓣，趁现在游过去",2.1)
             end
         end
         self.quiet=4.

@@ -1,6 +1,6 @@
-"""Fit the original Seedwake V6 portrait and V7 costume to the playable rig.
+"""Fit the original 守灯 V6 portrait and V7 costume to the playable rig.
 
-Run from the game root with Neris.glb from --tailor and both Seedwake GLBs:
+Run from the game root with Neris.glb from --tailor and both 守灯 GLBs:
   npm install --prefix .amp/in/yulan-tools --no-save --ignore-scripts meshoptimizer@1.0.1
   python -B tools/yulan.py
   python -B tools/neris.py outfit
@@ -80,18 +80,27 @@ def images(blob,maps):
         Image.merge('RGBA',normal.split()[:2]+finish.split()[1:]).save(textures/(key+'Detail.png'))
 
 
-def simplify(blob,part,target,border):
+def simplify(blob,part,target,border,*,weld=False):
     a=part['attributes']
     p,n=(blob.array(a[k]) for k in ('POSITION','NORMAL'))
     uv=blob.array(a['TEXCOORD_0']) if 'TEXCOORD_0' in a else np.zeros((len(p),2),'f4')
     tri=blob.array(part['indices']).astype('<u4')
-    data=p.tobytes()+np.c_[n,uv].astype('<f4').tobytes()+tri.tobytes()
-    raw=subprocess.check_output(['node','--input-type=module','-e',reduce_mesh,str(len(p)),str(target),str(int(border))],
-                                input=data,cwd=project/'.amp/in/yulan-tools')
-    ids,faces=np.unique(np.frombuffer(raw,'<u4'),return_inverse=True)
+    if weld:
+        # Subdivision exports can split nearly every corner, even on smooth
+        # regions. Keep a source index so attributes stay on their UV island.
+        _,first,index=np.unique(np.c_[p,uv].round(5),axis=0,return_index=True,return_inverse=True)
+        p,n,uv=p[first],n[first],uv[first]
+        tri=index[tri].astype('<u4')
+    if tri.size>3*target:
+        data=p.tobytes()+np.c_[n,uv].astype('<f4').tobytes()+tri.tobytes()
+        raw=subprocess.check_output(['node','--input-type=module','-e',reduce_mesh,str(len(p)),str(target),str(int(border))],
+                                    input=data,cwd=project/'.amp/in/yulan-tools')
+        tri=np.frombuffer(raw,'<u4')
+    ids,faces=np.unique(tri.ravel(),return_inverse=True)
     assert len(faces)>0 and ids[-1]<len(p)
     arr=np.zeros(len(ids),vertex)
     arr['p'],arr['n'],arr['uv']=p[ids],n[ids],uv[ids]
+    if weld: ids=first[ids]
     if 'TANGENT' in a:
         arr['t']=blob.array(a['TANGENT'])[ids]
     else:
@@ -104,7 +113,7 @@ def simplify(blob,part,target,border):
     # Mirror both exports together, including winding and tangent handedness.
     for key in ('p','n','t'): arr[key][:,0]*=-1
     arr['t'][:,3]*=-1
-    return arr,faces.reshape(-1,3)[:,::-1],blob.array(a['JOINTS_0'])[ids],blob.array(a['WEIGHTS_0'])[ids]
+    return arr,faces.reshape(-1,3)[:,::-1],ids
 
 
 def fit(p,cloth):
@@ -356,7 +365,7 @@ def lids(arr,lash):
         arr['c'][:,1]=np.rint(255*travel*blend)
 
 
-def emit(key,groups,source):
+def emit(key,groups,source,braid=None):
     parts=[]
     arrays=[]
     faces=[]
@@ -382,6 +391,8 @@ def emit(key,groups,source):
                 idx=ids[f'Plait{side}{j}']
                 name,_,_,lo,hi=rig[idx]
                 delta=(sign*.01,.171,-.184) if j==0 else (0,-.046,-.003)
+                if braid is not None:
+                    delta=braid[j]-(braid[j-1] if j else [-sign*.009,1.466,.049])
                 rig[idx]=(name,ids['Head'] if j==0 else idx-1,delta,lo,hi)
     assert all(np.isfinite(arr[k]).all() for k in arr.dtype.names)
     assert tri.max()<len(arr) and tri.min()>=0
@@ -408,7 +419,9 @@ def collect(version,budgets,maps,groups,fringe,joints):
             joined=isinstance(budget,dict)
             if joined and material not in budget: continue
             target=budget[material] if joined else budget
-            arr,f,ids,w=simplify(blob,part,target,joined)
+            arr,f,kept=simplify(blob,part,target,joined)
+            attrs=part['attributes']
+            ids,w=(blob.array(attrs[field])[kept] for field in ('JOINTS_0','WEIGHTS_0'))
             key=maps[material][0] if material in maps else 'Trim'
             if key in ('Sail','Lining'):
                 outfit(arr,ids,w,joints)

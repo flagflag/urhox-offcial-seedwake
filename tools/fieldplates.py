@@ -1,4 +1,4 @@
-"""Offline print plates for the Seedwake field journal. Pillow, numpy and fonttools."""
+"""Offline print plates for the 守灯 field journal. Pillow, numpy and fonttools."""
 from math import cos, sin, pi, sqrt
 from pathlib import Path
 import random

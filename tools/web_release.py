@@ -1,18 +1,17 @@
-"""Build (never upload) an isolated Seedwake Web release for the stock player."""
+"""Build (never upload) an isolated 守灯 Web release for the stock player."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 import zlib
 
-import requests
+from horizon import BUILDER, ROOT, SOURCE, source_file, verify
 
-from horizon import BUILDER, ROOT, verify
+WASM = SOURCE / "build_agent_wasm/bin"
 
 CDN = 'https://tapcode-sce.spark.xd.com/src/'
 ENGINE = '1.42.5'
@@ -27,7 +26,19 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, indent=2).encode('utf8')
 
 
+def web_runtime():
+    """Only the player schema is external. Binaries must come from this checkout."""
+    verify()
+    for name in ("UrhoXRuntime.js", "UrhoXRuntime.wasm", "version.json"):
+        source_file(WASM / name)
+    info = json.loads((WASM / "version.json").read_bytes())
+    if not info.get("binary_hash") or not info.get("commit_hash"):
+        raise SystemExit(f"Missing Web build identity in {WASM / 'version.json'}")
+    print("Source Web runtime:", WASM, info["commit_hash"], info["binary_hash"])
+
+
 def fetch(path, checksum):
+    import requests
     response = requests.get(CDN + 'engine/' + path, timeout=90)
     response.raise_for_status()
     if crc(response.content) != checksum:
@@ -45,13 +56,16 @@ def stage_runtime(folder):
     members = []
     for file in manifest['files']:
         uuid, ext = file['uuid'], file['ext']
-        data = fetch(f"assets/{uuid}-{file['hash']}{ext}", file['hash'])
+        name = file['fs_path']
+        if Path(name).name != name or not name.startswith("UrhoXRuntime"):
+            raise ValueError(f'Unsupported Web runtime member: {name}')
+        data = source_file(WASM / name).read_bytes()
         if ext == '.js':
             if file['fs_path'] == 'UrhoXRuntimeST.js':
                 # The stock player consumes single_thread before handing arguments to Lua.
                 data = b'window.Module.arguments.push("-vh-syncTerrain");\n' + data
             data = prelude + data
-            file.update(hash=crc(data), size=len(data))
+        file.update(hash=crc(data), size=len(data))
         (assets / f"{uuid}-{file['hash']}{ext}").write_bytes(data)
         members.append(json.dumps([uuid, file['fs_path'], file['hash']], separators=(',', ':')))
 
@@ -67,7 +81,7 @@ def stage_runtime(folder):
 
 
 def release(work):
-    verify()
+    web_runtime()
     for folder in ('.project', 'packages', 'scripts', 'assets'):
         shutil.copytree(ROOT / folder, work / folder,
                         ignore=shutil.ignore_patterns('*.py', '*.py.meta', '__pycache__', 'schedule-checks'))
@@ -79,8 +93,12 @@ def release(work):
     config['sources']['engine-res'] = {'version': ENGINE}
     config['sources']['engine-startup'] = {'version': '1.0.54'}
     settings.write_bytes(encode(config))
-    subprocess.run([sys.executable, '-B', str(BUILDER), '--project', str(work), '--platform', 'web',
-                    '--no-compress', '--no-7z', '--keep-versions', '0'], check=True)
+    # No native cooking in this Web pass. Do not discover a cooker via the environment.
+    sys.path.insert(0, str(BUILDER.parent))
+    from project_builder import ProjectBuilder
+    builder = ProjectBuilder(work, platform="web", no_compress=True, force_7z=False, keep_versions=0)
+    if not builder.build():
+        raise RuntimeError("Source Web build failed")
     dist = work / 'dist'
     latest = json.loads((dist / 'latest.json').read_bytes())
     version = latest['version']
